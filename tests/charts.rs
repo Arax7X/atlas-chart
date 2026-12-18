@@ -1,0 +1,284 @@
+use atlas_chart::csv::{parse_number, Table};
+use atlas_chart::scale::{format_number, Ticks};
+use atlas_chart::{Candle, Chart, ChartError, Theme};
+use std::process::Command;
+
+fn parse(svg: &str) -> roxmltree::Document<'_> {
+    roxmltree::Document::parse(svg).unwrap_or_else(|e| panic!("invalid SVG: {e}\n{svg}"))
+}
+
+fn count(doc: &roxmltree::Document, tag: &str) -> usize {
+    doc.descendants().filter(|n| n.has_tag_name(tag)).count()
+}
+
+fn month_chart() -> Chart {
+    Chart::new().title("Revenue").labels(["Jan", "Feb", "Mar", "Apr"])
+}
+
+#[test]
+fn ticks_are_nice() {
+    assert_eq!(
+        Ticks::new(3.2, 97.0, 5).values,
+        [0.0, 20.0, 40.0, 60.0, 80.0, 100.0]
+    );
+    assert_eq!(Ticks::new(0.13, 0.87, 5).values, [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]);
+    assert_eq!(
+        Ticks::new(-35.0, 42.0, 5).values,
+        [-40.0, -20.0, 0.0, 20.0, 40.0, 60.0]
+    );
+    let flat = Ticks::new(5.0, 5.0, 5);
+    assert!(flat.min < 5.0 && flat.max > 5.0);
+}
+
+#[test]
+fn numbers_are_compact() {
+    assert_eq!(format_number(0.0, 1000.0), "0");
+    assert_eq!(format_number(1500.0, 500.0), "1500");
+    assert_eq!(format_number(12_500.0, 2_500.0), "12.5k");
+    assert_eq!(format_number(20000.0, 5000.0), "20k");
+    assert_eq!(format_number(2_500_000.0, 500_000.0), "2.5M");
+    assert_eq!(format_number(0.25, 0.05), "0.25");
+    assert_eq!(format_number(-0.0001, 0.1), "0.0"); // never "-0.0"
+}
+
+#[test]
+fn every_kind_renders_valid_svg() {
+    let charts = vec![
+        month_chart().line("a", [1.0, 2.0, 3.0, 2.5]),
+        month_chart().area("a", [1.0, 2.0, 3.0, 2.5]),
+        month_chart()
+            .bar("a", [1.0, 2.0, 3.0, 2.5])
+            .bar("b", [2.0, 1.0, 4.0, 3.0]),
+        Chart::new().scatter("p", [(1.0, 2.0), (3.0, 4.0), (5.0, 1.0)]),
+        month_chart().candles([
+            Candle {
+                open: 10.0,
+                high: 12.0,
+                low: 9.0,
+                close: 11.0,
+            },
+            Candle {
+                open: 11.0,
+                high: 11.5,
+                low: 8.0,
+                close: 8.5,
+            },
+            Candle {
+                open: 8.5,
+                high: 10.0,
+                low: 8.0,
+                close: 9.5,
+            },
+            Candle {
+                open: 9.5,
+                high: 13.0,
+                low: 9.0,
+                close: 12.5,
+            },
+        ]),
+    ];
+    for (i, chart) in charts.into_iter().enumerate() {
+        for theme in [Theme::dark(), Theme::light()] {
+            let svg = chart.clone().theme(theme).to_svg().unwrap();
+            let doc = parse(&svg);
+            assert_eq!(doc.root_element().tag_name().name(), "svg", "chart {i}");
+            assert_eq!(doc.root_element().attribute("role"), Some("img"));
+            assert!(
+                count(&doc, "title") >= 1 && count(&doc, "desc") == 1,
+                "chart {i} lacks accessible text"
+            );
+        }
+    }
+}
+
+#[test]
+fn grouped_bars_have_one_path_per_value_and_tooltips() {
+    let svg = month_chart()
+        .bar("2025", [1.0, 2.0, 3.0, 4.0])
+        .bar("2026", [2.0, 3.0, 4.0, 5.0])
+        .to_svg()
+        .unwrap();
+    let doc = parse(&svg);
+    let bars: Vec<_> = doc
+        .descendants()
+        .filter(|n| n.has_tag_name("path") && n.children().any(|c| c.has_tag_name("title")))
+        .collect();
+    assert_eq!(bars.len(), 8);
+    assert!(svg.contains("<title>Mar: 2026 4</title>"));
+}
+
+#[test]
+fn negative_bars_grow_down_from_zero() {
+    let svg = month_chart()
+        .bar("profit", [5.0, -3.0, 2.0, -1.0])
+        .to_svg()
+        .unwrap();
+    assert!(
+        svg.contains(">-2<") || svg.contains(">-4<"),
+        "axis should go below zero"
+    );
+    parse(&svg);
+}
+
+#[test]
+fn missing_values_break_the_line() {
+    let svg = month_chart()
+        .line("a", [1.0, f64::NAN, 3.0, 4.0])
+        .to_svg()
+        .unwrap();
+    let doc = parse(&svg);
+    let lines = doc
+        .descendants()
+        .filter(|n| n.has_tag_name("path") && n.attribute("fill") == Some("none"))
+        .count();
+    assert_eq!(lines, 2);
+}
+
+#[test]
+fn legend_rules() {
+    // One series: no legend.
+    let one = month_chart().bar("only", [1.0, 2.0, 3.0, 4.0]).to_svg().unwrap();
+    assert!(!one.contains(">only</text>"));
+    // Two bar series: a legend.
+    let two = month_chart()
+        .bar("a", [1.0; 4])
+        .bar("b", [2.0; 4])
+        .to_svg()
+        .unwrap();
+    assert!(two.contains(">a</text>") && two.contains(">b</text>"));
+    // Two to four lines: named at their ends, so each name appears exactly once.
+    let lines = month_chart()
+        .line("web", [1.0, 2.0, 3.0, 4.0])
+        .line("ios", [2.0, 2.5, 3.0, 3.5])
+        .to_svg()
+        .unwrap();
+    assert_eq!(lines.matches(">web</text>").count(), 1);
+    // Candles explain up and down.
+    let candles = month_chart()
+        .candles(
+            [Candle {
+                open: 1.0,
+                high: 2.0,
+                low: 0.5,
+                close: 1.5,
+            }; 4],
+        )
+        .to_svg()
+        .unwrap();
+    assert!(candles.contains("Close above open"));
+}
+
+#[test]
+fn text_is_escaped() {
+    let svg = Chart::new()
+        .title("R&D <costs> \"2026\"")
+        .labels(["A&B"])
+        .bar("x<y", [1.0])
+        .to_svg()
+        .unwrap();
+    parse(&svg);
+    assert!(svg.contains("R&amp;D &lt;costs&gt; &quot;2026&quot;"));
+}
+
+#[test]
+fn errors() {
+    assert_eq!(Chart::new().to_svg().unwrap_err(), ChartError::NoData);
+    assert_eq!(
+        month_chart()
+            .line("a", [1.0; 4])
+            .scatter("p", [(1.0, 1.0)])
+            .to_svg()
+            .unwrap_err(),
+        ChartError::MixedAxes
+    );
+    assert!(matches!(
+        month_chart().line("a", [1.0, 2.0]).to_svg(),
+        Err(ChartError::LengthMismatch { got: 2, .. })
+    ));
+    let mut many = Chart::new();
+    for i in 0..4 {
+        many = many.scatter(format!("s{i}"), [(1.0, 1.0)]);
+    }
+    assert!(matches!(
+        many.to_svg(),
+        Err(ChartError::TooManySeries { max: 3, .. })
+    ));
+    let mut bars = month_chart();
+    for i in 0..9 {
+        bars = bars.bar(format!("s{i}"), [1.0; 4]);
+    }
+    assert!(matches!(
+        bars.to_svg(),
+        Err(ChartError::TooManySeries { max: 8, .. })
+    ));
+}
+
+#[test]
+fn csv_parsing() {
+    let t = Table::parse("date,\"Sales, EU\",note\n2026-01,\"1,200\",\"says \"\"hi\"\"\"\n2026-02,,ok\n")
+        .unwrap();
+    assert_eq!(t.headers, ["date", "Sales, EU", "note"]);
+    assert_eq!(t.rows[0][2], "says \"hi\"");
+    let sales = t.numbers(t.column("sales, eu").unwrap()).unwrap();
+    assert_eq!(sales[0], 1200.0);
+    assert!(sales[1].is_nan());
+    assert_eq!(t.numeric_columns(), [1]);
+    assert_eq!(t.column("2").unwrap(), 1);
+    assert!(t.column("nope").is_err());
+
+    let semi = Table::parse("a;b\n1;2\n").unwrap();
+    assert_eq!(semi.headers, ["a", "b"]);
+    assert!(Table::parse("a,b\n1,2,3\n").is_err());
+}
+
+#[test]
+fn number_parsing() {
+    assert_eq!(parse_number("$1,234.50"), Some(1234.5));
+    assert_eq!(parse_number("-12%"), Some(-12.0));
+    assert_eq!(parse_number("1_000"), Some(1000.0));
+    assert_eq!(parse_number("1,5"), None); // ambiguous, refused instead of guessed
+    assert_eq!(parse_number("abc"), None);
+}
+
+fn cli(args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(env!("CARGO_BIN_EXE_atlas-chart"))
+        .args(args)
+        .output()
+        .unwrap();
+    (
+        out.status.success(),
+        String::from_utf8_lossy(&out.stdout).into(),
+        String::from_utf8_lossy(&out.stderr).into(),
+    )
+}
+
+#[test]
+fn cli_renders_every_example() {
+    let dir = env!("CARGO_MANIFEST_DIR");
+    let data = |f: &str| format!("{dir}/examples/data/{f}");
+    for (kind, file, extra) in [
+        ("bar", "revenue.csv", vec![]),
+        ("line", "users.csv", vec![]),
+        ("area", "storage.csv", vec!["--theme", "light"]),
+        ("scatter", "latency.csv", vec!["-x", "payload_kb"]),
+        ("candle", "prices.csv", vec!["-x", "date"]),
+    ] {
+        let path = data(file);
+        let mut args = vec![kind, path.as_str()];
+        args.extend(extra);
+        let (ok, svg, err) = cli(&args);
+        assert!(ok, "{kind}: {err}");
+        parse(&svg);
+    }
+}
+
+#[test]
+fn cli_reports_bad_input() {
+    let dir = env!("CARGO_MANIFEST_DIR");
+    let (ok, _, err) = cli(&["pie", &format!("{dir}/examples/data/revenue.csv")]);
+    assert!(!ok && err.contains("unknown chart kind"));
+    let (ok, _, err) = cli(&["line", &format!("{dir}/examples/data/revenue.csv"), "-y", "nope"]);
+    assert!(!ok && err.contains("no column named"));
+    let (ok, _, err) = cli(&["line", "/does/not/exist.csv"]);
+    assert!(!ok && err.contains("can't read"));
+}

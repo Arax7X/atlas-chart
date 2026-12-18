@@ -1,0 +1,249 @@
+use atlas_chart::csv::Table;
+use atlas_chart::{Candle, Chart, Theme};
+use std::io::Read;
+use std::process::ExitCode;
+
+const HELP: &str = "\
+atlas-chart — turn CSV data into clean SVG charts
+
+USAGE
+  atlas-chart <KIND> <FILE.csv | -> [OPTIONS]
+
+KINDS
+  line     one line per y column
+  area     filled areas
+  bar      grouped bars
+  scatter  numeric x against up to 3 y columns
+  candle   open/high/low/close candlesticks
+
+OPTIONS
+  -x COLUMN           x column (name or number; default: the first column)
+  -y COL,COL          y columns (default: every other numeric column)
+  -o FILE             output file (default: standard output)
+  --title TEXT        chart title
+  --subtitle TEXT     smaller line under the title
+  --x-label TEXT      x axis label
+  --y-label TEXT      y axis label
+  --theme dark|light  color theme (default: dark)
+  --size WxH          size in pixels (default: 960x540)
+  --zero / --no-zero  force the y axis to include zero, or not
+  --ohlc O,H,L,C      candle columns (default: open,high,low,close)
+
+EXAMPLES
+  atlas-chart line prices.csv -x date -y close -o close.svg --title \"Close price\"
+  atlas-chart bar revenue.csv --theme light -o revenue.svg
+  atlas-chart candle btc.csv -x date -o candles.svg
+  cat data.csv | atlas-chart scatter - -x latency -y errors > scatter.svg
+
+EXIT CODES
+  0 success   1 can't read or write a file   2 bad arguments or data
+";
+
+#[derive(Default)]
+struct Opts {
+    kind: String,
+    file: String,
+    x: Option<String>,
+    y: Option<String>,
+    out: Option<String>,
+    title: Option<String>,
+    subtitle: Option<String>,
+    x_label: Option<String>,
+    y_label: Option<String>,
+    theme: Option<String>,
+    size: Option<(u32, u32)>,
+    zero: Option<bool>,
+    ohlc: Option<String>,
+}
+
+fn parse_args() -> Result<Option<Opts>, String> {
+    let mut o = Opts::default();
+    let mut pos = Vec::new();
+    let mut it = std::env::args().skip(1);
+    let need = |it: &mut std::iter::Skip<std::env::Args>, flag: &str| -> Result<String, String> {
+        it.next().ok_or_else(|| format!("{flag} needs a value"))
+    };
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "-h" | "--help" => return Ok(None),
+            "-V" | "--version" => {
+                println!("atlas-chart {}", env!("CARGO_PKG_VERSION"));
+                std::process::exit(0);
+            }
+            "-x" => o.x = Some(need(&mut it, "-x")?),
+            "-y" => o.y = Some(need(&mut it, "-y")?),
+            "-o" | "--out" => o.out = Some(need(&mut it, "-o")?),
+            "--title" => o.title = Some(need(&mut it, "--title")?),
+            "--subtitle" => o.subtitle = Some(need(&mut it, "--subtitle")?),
+            "--x-label" => o.x_label = Some(need(&mut it, "--x-label")?),
+            "--y-label" => o.y_label = Some(need(&mut it, "--y-label")?),
+            "--theme" => o.theme = Some(need(&mut it, "--theme")?),
+            "--ohlc" => o.ohlc = Some(need(&mut it, "--ohlc")?),
+            "--zero" => o.zero = Some(true),
+            "--no-zero" => o.zero = Some(false),
+            "--size" => {
+                let v = need(&mut it, "--size")?;
+                let (w, h) = v
+                    .split_once(['x', 'X'])
+                    .ok_or("--size expects WxH, for example 1200x600")?;
+                o.size = Some((
+                    w.parse().map_err(|_| format!("bad width `{w}`"))?,
+                    h.parse().map_err(|_| format!("bad height `{h}`"))?,
+                ));
+            }
+            "-" => pos.push(a),
+            _ if a.starts_with('-') => return Err(format!("unknown option `{a}`")),
+            _ => pos.push(a),
+        }
+    }
+    if pos.is_empty() {
+        return Ok(None);
+    }
+    if pos.len() != 2 {
+        return Err("expected a chart kind and a CSV file, for example: atlas-chart line data.csv".into());
+    }
+    o.kind = pos[0].to_ascii_lowercase();
+    o.file = pos[1].clone();
+    Ok(Some(o))
+}
+
+fn build(o: &Opts, table: &Table) -> Result<Chart, String> {
+    let e = |e: atlas_chart::csv::CsvError| e.to_string();
+    let x_col = match &o.x {
+        Some(x) => table.column(x).map_err(e)?,
+        None => 0,
+    };
+    let y_cols: Vec<usize> = match &o.y {
+        Some(list) => list
+            .split(',')
+            .map(|c| table.column(c))
+            .collect::<Result<_, _>>()
+            .map_err(e)?,
+        None => table
+            .numeric_columns()
+            .into_iter()
+            .filter(|&c| c != x_col)
+            .collect(),
+    };
+
+    let mut chart = Chart::new();
+    if let Some(t) = &o.title {
+        chart = chart.title(t);
+    }
+    if let Some(t) = &o.subtitle {
+        chart = chart.subtitle(t);
+    }
+    if let Some(t) = &o.x_label {
+        chart = chart.x_label(t);
+    }
+    if let Some(t) = &o.y_label {
+        chart = chart.y_label(t);
+    }
+    if let Some(name) = &o.theme {
+        chart =
+            chart.theme(Theme::by_name(name).ok_or(format!("unknown theme `{name}` (use dark or light)"))?);
+    }
+    if let Some((w, h)) = o.size {
+        chart = chart.size(w, h);
+    }
+    if let Some(z) = o.zero {
+        chart = chart.include_zero(z);
+    }
+
+    match o.kind.as_str() {
+        "line" | "area" | "bar" => {
+            if y_cols.is_empty() {
+                return Err("no numeric columns to plot; pick them with -y".into());
+            }
+            chart = chart.labels(table.text(x_col));
+            for c in y_cols {
+                let name = table.headers[c].clone();
+                let values = table.numbers(c).map_err(e)?;
+                chart = match o.kind.as_str() {
+                    "line" => chart.line(name, values),
+                    "area" => chart.area(name, values),
+                    _ => chart.bar(name, values),
+                };
+            }
+        }
+        "scatter" => {
+            let xs = table.numbers(x_col).map_err(e)?;
+            if y_cols.is_empty() {
+                return Err("no numeric y columns to plot; pick them with -y".into());
+            }
+            if o.x_label.is_none() {
+                chart = chart.x_label(table.headers[x_col].clone());
+            }
+            for c in y_cols {
+                let ys = table.numbers(c).map_err(e)?;
+                chart = chart.scatter(table.headers[c].clone(), xs.iter().copied().zip(ys));
+            }
+        }
+        "candle" | "candles" | "candlestick" => {
+            let names = o.ohlc.clone().unwrap_or_else(|| "open,high,low,close".into());
+            let cols: Vec<usize> = names
+                .split(',')
+                .map(|c| table.column(c))
+                .collect::<Result<_, _>>()
+                .map_err(e)?;
+            if cols.len() != 4 {
+                return Err("--ohlc needs four columns: open,high,low,close".into());
+            }
+            let v: Vec<Vec<f64>> = cols
+                .iter()
+                .map(|&c| table.numbers(c))
+                .collect::<Result<_, _>>()
+                .map_err(e)?;
+            let candles = (0..table.rows.len()).map(|i| Candle {
+                open: v[0][i],
+                high: v[1][i],
+                low: v[2][i],
+                close: v[3][i],
+            });
+            chart = chart.labels(table.text(x_col)).candles(candles);
+        }
+        other => {
+            return Err(format!(
+                "unknown chart kind `{other}` (use line, area, bar, scatter or candle)"
+            ))
+        }
+    }
+    Ok(chart)
+}
+
+fn run() -> Result<(), (u8, String)> {
+    let Some(o) = parse_args().map_err(|e| (2, e))? else {
+        print!("{HELP}");
+        return Ok(());
+    };
+    let text = if o.file == "-" {
+        let mut s = String::new();
+        std::io::stdin()
+            .read_to_string(&mut s)
+            .map_err(|e| (1, format!("can't read standard input: {e}")))?;
+        s
+    } else {
+        std::fs::read_to_string(&o.file).map_err(|e| (1, format!("can't read {}: {e}", o.file)))?
+    };
+    let table = Table::parse(&text).map_err(|e| (2, e.to_string()))?;
+    let chart = build(&o, &table).map_err(|e| (2, e))?;
+    let svg = chart.to_svg().map_err(|e| (2, e.to_string()))?;
+    match &o.out {
+        Some(path) => {
+            std::fs::write(path, svg).map_err(|e| (1, format!("can't write {path}: {e}")))?;
+            eprintln!("wrote {path}");
+        }
+        None => print!("{svg}"),
+    }
+    Ok(())
+}
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err((code, msg)) => {
+            eprintln!("error: {msg}");
+            ExitCode::from(code)
+        }
+    }
+}

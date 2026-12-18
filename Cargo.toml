@@ -1,0 +1,27 @@
+[package]
+name = "atlas-chart"
+version = "0.1.0"
+edition = "2021"
+description = "Clean, accessible SVG charts from Rust or straight from CSV: line, area, bar, scatter and candlestick."
+license = "MIT"
+repository = "https://github.com/Arax7X/atlas-chart"
+readme = "README.md"
+keywords = ["chart", "svg", "plot", "csv", "candlestick"]
+categories = ["visualization", "command-line-utilities"]
+authors = ["Anastacia (Arax7X)"]
+
+[lib]
+name = "atlas_chart"
+
+[[bin]]
+name = "atlas-chart"
+path = "src/main.rs"
+
+[dependencies]
+
+[dev-dependencies]
+roxmltree = "0.20"
+
+[profile.release]
+lto = true
+strip = true

@@ -1,0 +1,212 @@
+//! A small CSV reader for chart data: quoted fields, comma, semicolon or tab
+//! separators (detected automatically), and forgiving number parsing.
+
+use std::fmt;
+
+/// A parsed table with a header row.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Table {
+    pub headers: Vec<String>,
+    pub rows: Vec<Vec<String>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CsvError(pub String);
+
+impl fmt::Display for CsvError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for CsvError {}
+
+fn detect_delimiter(first_line: &str) -> char {
+    [',', ';', '\t']
+        .into_iter()
+        .max_by_key(|d| first_line.matches(*d).count())
+        .filter(|d| first_line.contains(*d))
+        .unwrap_or(',')
+}
+
+fn split_records(text: &str, delim: char) -> Result<Vec<Vec<String>>, CsvError> {
+    let mut records = Vec::new();
+    let mut record = Vec::new();
+    let mut field = String::new();
+    let mut quoted = false;
+    let mut chars = text.chars().peekable();
+    let mut line = 1;
+    while let Some(c) = chars.next() {
+        if quoted {
+            if c == '"' {
+                if chars.peek() == Some(&'"') {
+                    field.push('"');
+                    chars.next();
+                } else {
+                    quoted = false;
+                }
+            } else {
+                if c == '\n' {
+                    line += 1;
+                }
+                field.push(c);
+            }
+            continue;
+        }
+        match c {
+            '"' if field.trim().is_empty() => {
+                field.clear();
+                quoted = true;
+            }
+            c if c == delim => record.push(std::mem::take(&mut field)),
+            '\r' => {}
+            '\n' => {
+                record.push(std::mem::take(&mut field));
+                if !(record.len() == 1 && record[0].trim().is_empty()) {
+                    records.push(std::mem::take(&mut record));
+                } else {
+                    record.clear();
+                }
+                line += 1;
+            }
+            _ => field.push(c),
+        }
+    }
+    if quoted {
+        return Err(CsvError(format!("unclosed quote that starts before line {line}")));
+    }
+    if !field.is_empty() || !record.is_empty() {
+        record.push(field);
+        records.push(record);
+    }
+    Ok(records)
+}
+
+impl Table {
+    /// Parses CSV text. The first row is the header.
+    pub fn parse(text: &str) -> Result<Table, CsvError> {
+        let text = text.trim_start_matches('\u{feff}');
+        let first = text.lines().find(|l| !l.trim().is_empty()).unwrap_or("");
+        let delim = detect_delimiter(first);
+        let mut records = split_records(text, delim)?;
+        if records.is_empty() {
+            return Err(CsvError("the file is empty".into()));
+        }
+        let headers: Vec<String> = records
+            .remove(0)
+            .into_iter()
+            .map(|h| h.trim().to_string())
+            .collect();
+        for (i, r) in records.iter_mut().enumerate() {
+            if r.len() > headers.len() {
+                return Err(CsvError(format!(
+                    "row {} has {} fields but the header has {}",
+                    i + 2,
+                    r.len(),
+                    headers.len()
+                )));
+            }
+            r.resize(headers.len(), String::new());
+        }
+        Ok(Table {
+            headers,
+            rows: records,
+        })
+    }
+
+    /// Finds a column by name (case-insensitive) or 1-based number.
+    pub fn column(&self, name: &str) -> Result<usize, CsvError> {
+        if let Some(i) = self
+            .headers
+            .iter()
+            .position(|h| h.eq_ignore_ascii_case(name.trim()))
+        {
+            return Ok(i);
+        }
+        if let Ok(n) = name.trim().parse::<usize>() {
+            if n >= 1 && n <= self.headers.len() {
+                return Ok(n - 1);
+            }
+        }
+        Err(CsvError(format!(
+            "no column named `{name}` (columns: {})",
+            self.headers.join(", ")
+        )))
+    }
+
+    /// The text values of a column.
+    pub fn text(&self, col: usize) -> Vec<String> {
+        self.rows.iter().map(|r| r[col].trim().to_string()).collect()
+    }
+
+    /// The numeric values of a column. Empty cells become `NaN` (a gap).
+    pub fn numbers(&self, col: usize) -> Result<Vec<f64>, CsvError> {
+        self.rows
+            .iter()
+            .enumerate()
+            .map(|(i, r)| {
+                let cell = r[col].trim();
+                if cell.is_empty() || cell.eq_ignore_ascii_case("na") || cell.eq_ignore_ascii_case("null") {
+                    return Ok(f64::NAN);
+                }
+                parse_number(cell).ok_or_else(|| {
+                    CsvError(format!(
+                        "row {}, column `{}`: `{cell}` is not a number",
+                        i + 2,
+                        self.headers[col]
+                    ))
+                })
+            })
+            .collect()
+    }
+
+    /// Columns where every non-empty cell is a number.
+    pub fn numeric_columns(&self) -> Vec<usize> {
+        (0..self.headers.len())
+            .filter(|&c| {
+                let mut any = false;
+                let ok = self.rows.iter().all(|r| {
+                    let cell = r[c].trim();
+                    if cell.is_empty() {
+                        return true;
+                    }
+                    any = true;
+                    parse_number(cell).is_some()
+                });
+                ok && any
+            })
+            .collect()
+    }
+}
+
+/// Parses numbers like `1234.5`, `1,234.5`, `$99`, `-3%`, `1_000`.
+pub fn parse_number(s: &str) -> Option<f64> {
+    let mut t = s.trim().replace('_', "");
+    for prefix in ['$', '€', '£', '¥'] {
+        if let Some(rest) = t.strip_prefix(prefix) {
+            t = rest.to_string();
+        }
+        if let Some(rest) = t.strip_prefix(&format!("-{prefix}")) {
+            t = format!("-{rest}");
+        }
+    }
+    if let Some(rest) = t.strip_suffix('%') {
+        t = rest.to_string();
+    }
+    if is_thousands(&t) {
+        t = t.replace(',', "");
+    }
+    t.trim().parse::<f64>().ok().filter(|v| v.is_finite())
+}
+
+/// True for `1,234` or `-12,345,678.9` style grouping.
+fn is_thousands(t: &str) -> bool {
+    let body = t.strip_prefix('-').unwrap_or(t);
+    let int = body.split('.').next().unwrap_or("");
+    let groups: Vec<&str> = int.split(',').collect();
+    groups.len() > 1
+        && !groups[0].is_empty()
+        && groups[0].len() <= 3
+        && groups[1..].iter().all(|g| g.len() == 3)
+        && groups.iter().all(|g| g.chars().all(|c| c.is_ascii_digit()))
+}

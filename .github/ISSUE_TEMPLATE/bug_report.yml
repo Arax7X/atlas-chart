@@ -1,0 +1,22 @@
+name: Bug report
+description: A chart renders wrong, or the CLI misreads your data
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you ran, what you expected, and what you got. A screenshot of the chart helps.
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: Sample of the data
+      description: The first few rows of the CSV (remove anything private).
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version and OS
+      placeholder: "atlas-chart 0.1.0, Windows 11"
