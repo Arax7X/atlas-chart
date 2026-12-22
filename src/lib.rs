@@ -1,7 +1,7 @@
 //! # atlas-chart
 //!
 //! Clean, accessible SVG charts with no dependencies: line, area, grouped bar,
-//! scatter and candlestick. Every chart gets "nice" axis ticks, a colorblind-safe
+//! horizontal bar, scatter, candlestick and sparklines. Every chart gets "nice" axis ticks, a colorblind-safe
 //! palette, a legend when it needs one, hover tooltips, and a text description
 //! for screen readers.
 //!
@@ -23,8 +23,12 @@
 
 mod chart;
 pub mod csv;
+mod hbar;
 pub mod scale;
+mod spark;
 mod theme;
 
 pub use chart::{Candle, Chart, ChartError, Mark};
+pub use hbar::{BarList, Order};
+pub use spark::Sparkline;
 pub use theme::Theme;

@@ -253,7 +253,7 @@ impl Chart {
 
 // ---------------------------------------------------------------------------
 
-fn esc(s: &str) -> String {
+pub(crate) fn esc(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
@@ -261,7 +261,7 @@ fn esc(s: &str) -> String {
 }
 
 /// Pixel coordinate with at most one decimal.
-fn px(v: f64) -> String {
+pub(crate) fn px(v: f64) -> String {
     let r = (v * 10.0).round() / 10.0;
     if r.fract() == 0.0 {
         format!("{}", r as i64)
@@ -271,7 +271,7 @@ fn px(v: f64) -> String {
 }
 
 /// A value for tooltips and descriptions.
-fn value(v: f64) -> String {
+pub(crate) fn value(v: f64) -> String {
     if !v.is_finite() {
         return "–".into();
     }
@@ -283,7 +283,7 @@ fn value(v: f64) -> String {
 }
 
 /// Rough text width for layout (no font metrics in a pure-SVG renderer).
-fn text_width(s: &str, size: f64) -> f64 {
+pub(crate) fn text_width(s: &str, size: f64) -> f64 {
     s.chars()
         .map(|c| {
             if c.is_ascii_digit() || c == '.' {
