@@ -1,5 +1,5 @@
 use atlas_chart::csv::Table;
-use atlas_chart::{Candle, Chart, Theme};
+use atlas_chart::{BarList, Candle, Chart, Order, Sparkline, Theme};
 use std::io::Read;
 use std::process::ExitCode;
 
@@ -15,6 +15,8 @@ KINDS
   bar      grouped bars
   scatter  numeric x against up to 3 y columns
   candle   open/high/low/close candlesticks
+  hbar     horizontal bars: one per row, labeled by -x (great for rankings)
+  spark    a tiny trend line with no axes, for tables and READMEs
 
 OPTIONS
   -x COLUMN           x column (name or number; default: the first column)
@@ -28,12 +30,17 @@ OPTIONS
   --size WxH          size in pixels (default: 960x540)
   --zero / --no-zero  force the y axis to include zero, or not
   --ohlc O,H,L,C      candle columns (default: open,high,low,close)
+  --sort desc|asc     hbar: sort the bars (default: file order)
+  --top N             hbar: keep the first N bars after sorting
+  --bg                spark: paint the theme background (default: transparent)
 
 EXAMPLES
   atlas-chart line prices.csv -x date -y close -o close.svg --title \"Close price\"
   atlas-chart bar revenue.csv --theme light -o revenue.svg
   atlas-chart candle btc.csv -x date -o candles.svg
   cat data.csv | atlas-chart scatter - -x latency -y errors > scatter.svg
+  atlas-chart hbar pages.csv -x page -y visits --sort desc --top 10 -o top-pages.svg
+  atlas-chart spark prices.csv -y close -o trend.svg
 
 EXIT CODES
   0 success   1 can't read or write a file   2 bad arguments or data
@@ -54,6 +61,9 @@ struct Opts {
     size: Option<(u32, u32)>,
     zero: Option<bool>,
     ohlc: Option<String>,
+    sort: Option<String>,
+    top: Option<usize>,
+    bg: bool,
 }
 
 fn parse_args() -> Result<Option<Opts>, String> {
@@ -79,6 +89,15 @@ fn parse_args() -> Result<Option<Opts>, String> {
             "--y-label" => o.y_label = Some(need(&mut it, "--y-label")?),
             "--theme" => o.theme = Some(need(&mut it, "--theme")?),
             "--ohlc" => o.ohlc = Some(need(&mut it, "--ohlc")?),
+            "--sort" => o.sort = Some(need(&mut it, "--sort")?),
+            "--top" => {
+                let v = need(&mut it, "--top")?;
+                o.top = Some(
+                    v.parse()
+                        .map_err(|_| format!("--top expects a number, got `{v}`"))?,
+                );
+            }
+            "--bg" => o.bg = true,
             "--zero" => o.zero = Some(true),
             "--no-zero" => o.zero = Some(false),
             "--size" => {
@@ -105,6 +124,84 @@ fn parse_args() -> Result<Option<Opts>, String> {
     o.kind = pos[0].to_ascii_lowercase();
     o.file = pos[1].clone();
     Ok(Some(o))
+}
+
+fn theme_of(o: &Opts) -> Result<Option<Theme>, String> {
+    match &o.theme {
+        Some(name) => Theme::by_name(name)
+            .map(Some)
+            .ok_or(format!("unknown theme `{name}` (use dark or light)")),
+        None => Ok(None),
+    }
+}
+
+/// Renders the kinds that aren't built with `Chart`: hbar and spark.
+fn render_special(o: &Opts, table: &Table) -> Result<Option<String>, String> {
+    let e = |e: atlas_chart::csv::CsvError| e.to_string();
+    let numeric_y = |x_col: Option<usize>| -> Result<usize, String> {
+        match &o.y {
+            Some(y) => {
+                let cols: Vec<&str> = y.split(',').collect();
+                if cols.len() != 1 {
+                    return Err(format!("{} takes one -y column", o.kind));
+                }
+                table.column(cols[0]).map_err(e)
+            }
+            None => table
+                .numeric_columns()
+                .into_iter()
+                .find(|c| Some(*c) != x_col)
+                .ok_or_else(|| "no numeric column to plot; pick one with -y".to_string()),
+        }
+    };
+    match o.kind.as_str() {
+        "hbar" => {
+            let x_col = match &o.x {
+                Some(x) => table.column(x).map_err(e)?,
+                None => 0,
+            };
+            let y_col = numeric_y(Some(x_col))?;
+            let values = table.numbers(y_col).map_err(e)?;
+            let mut bars = BarList::new().items(table.text(x_col).into_iter().zip(values));
+            bars = match o.sort.as_deref() {
+                None | Some("none") => bars,
+                Some("desc") => bars.order(Order::Descending),
+                Some("asc") => bars.order(Order::Ascending),
+                Some(other) => return Err(format!("--sort expects desc, asc or none, got `{other}`")),
+            };
+            if let Some(n) = o.top {
+                bars = bars.top(n);
+            }
+            if let Some(t) = &o.title {
+                bars = bars.title(t);
+            }
+            if let Some(t) = &o.subtitle {
+                bars = bars.subtitle(t);
+            }
+            bars = bars.x_label(o.x_label.clone().unwrap_or_else(|| table.headers[y_col].clone()));
+            if let Some(theme) = theme_of(o)? {
+                bars = bars.theme(theme);
+            }
+            if let Some((w, _)) = o.size {
+                bars = bars.width(w);
+            }
+            bars.to_svg().map(Some).map_err(|err| err.to_string())
+        }
+        "spark" | "sparkline" => {
+            let y_col = numeric_y(None)?;
+            let mut spark = Sparkline::new(table.numbers(y_col).map_err(e)?)
+                .label(o.title.clone().unwrap_or_else(|| table.headers[y_col].clone()))
+                .background(o.bg);
+            if let Some(theme) = theme_of(o)? {
+                spark = spark.theme(theme);
+            }
+            if let Some((w, h)) = o.size {
+                spark = spark.size(w, h);
+            }
+            spark.to_svg().map(Some).map_err(|err| err.to_string())
+        }
+        _ => Ok(None),
+    }
 }
 
 fn build(o: &Opts, table: &Table) -> Result<Chart, String> {
@@ -226,8 +323,13 @@ fn run() -> Result<(), (u8, String)> {
         std::fs::read_to_string(&o.file).map_err(|e| (1, format!("can't read {}: {e}", o.file)))?
     };
     let table = Table::parse(&text).map_err(|e| (2, e.to_string()))?;
-    let chart = build(&o, &table).map_err(|e| (2, e))?;
-    let svg = chart.to_svg().map_err(|e| (2, e.to_string()))?;
+    let svg = match render_special(&o, &table).map_err(|e| (2, e))? {
+        Some(svg) => svg,
+        None => build(&o, &table)
+            .map_err(|e| (2, e))?
+            .to_svg()
+            .map_err(|e| (2, e.to_string()))?,
+    };
     match &o.out {
         Some(path) => {
             std::fs::write(path, svg).map_err(|e| (1, format!("can't write {path}: {e}")))?;

@@ -282,3 +282,94 @@ fn cli_reports_bad_input() {
     let (ok, _, err) = cli(&["line", "/does/not/exist.csv"]);
     assert!(!ok && err.contains("can't read"));
 }
+
+use atlas_chart::{BarList, Order, Sparkline};
+
+#[test]
+fn bar_list_sorts_trims_and_labels() {
+    let svg = BarList::new()
+        .title("Top <pages>")
+        .items([("b", 20.0), ("a", 50.0), ("c", 5.0), ("d", f64::NAN)])
+        .order(Order::Descending)
+        .top(2)
+        .to_svg()
+        .unwrap();
+    let doc = parse(&svg);
+    let bars: Vec<String> = doc
+        .descendants()
+        .filter(|n| n.has_tag_name("path"))
+        .filter_map(|n| {
+            n.children()
+                .find(|c| c.has_tag_name("title"))
+                .and_then(|t| t.text())
+                .map(String::from)
+        })
+        .collect();
+    assert_eq!(bars, ["a: 50", "b: 20"]);
+    assert!(svg.contains("Top &lt;pages&gt;"));
+}
+
+#[test]
+fn bar_list_handles_negatives_and_long_labels() {
+    let long = "a very long category name that would never fit in the label column at all";
+    let svg = BarList::new()
+        .width(400)
+        .item(long, -12.0)
+        .item("gain", 30.0)
+        .to_svg()
+        .unwrap();
+    parse(&svg);
+    assert!(svg.contains("…"), "long label should be shortened");
+    assert!(
+        svg.contains(&format!("<title>{long}: -12</title>")),
+        "full label stays in the tooltip"
+    );
+    assert_eq!(BarList::new().to_svg().unwrap_err(), ChartError::NoData);
+}
+
+#[test]
+fn sparkline_basics() {
+    let svg = Sparkline::new([1.0, 3.0, f64::NAN, 2.0, 5.0])
+        .label("Signups")
+        .to_svg()
+        .unwrap();
+    let doc = parse(&svg);
+    let lines = doc
+        .descendants()
+        .filter(|n| n.has_tag_name("path") && n.attribute("fill") == Some("none"))
+        .count();
+    assert_eq!(lines, 2, "a gap splits the line");
+    assert!(svg.contains("Signups: 4 values, from 1 to 5, lowest 1, highest 5."));
+    assert!(!svg.contains("<rect"), "transparent by default");
+    let flat = Sparkline::new([7.0, 7.0, 7.0]).background(true).to_svg().unwrap();
+    parse(&flat);
+    assert!(flat.contains("<rect"));
+    assert_eq!(
+        Sparkline::new([f64::NAN]).to_svg().unwrap_err(),
+        ChartError::NoData
+    );
+}
+
+#[test]
+fn cli_hbar_and_spark() {
+    let dir = env!("CARGO_MANIFEST_DIR");
+    let pages = format!("{dir}/examples/data/pages.csv");
+    let (ok, svg, err) = cli(&[
+        "hbar", &pages, "-x", "page", "-y", "visits", "--sort", "desc", "--top", "3",
+    ]);
+    assert!(ok, "{err}");
+    let doc = parse(&svg);
+    assert_eq!(doc.descendants().filter(|n| n.has_tag_name("path")).count(), 3);
+    let (ok, _, err) = cli(&["hbar", &pages, "--sort", "sideways"]);
+    assert!(!ok && err.contains("--sort expects"));
+    let (ok, svg, err) = cli(&["spark", &format!("{dir}/examples/data/prices.csv"), "-y", "close"]);
+    assert!(ok, "{err}");
+    parse(&svg);
+    let (ok, _, err) = cli(&[
+        "spark",
+        &format!("{dir}/examples/data/users.csv"),
+        "-y",
+        "Web,iOS",
+    ]);
+    assert!(!ok && err.contains("takes one -y column"));
+}

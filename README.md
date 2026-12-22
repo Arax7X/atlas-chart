@@ -1,6 +1,6 @@
 # atlas-chart
 
-**Clean, accessible SVG charts with no dependencies, from Rust or straight from a CSV file: line, area, grouped bar, scatter and candlestick.**
+**Clean, accessible SVG charts with no dependencies, from Rust or straight from a CSV file: line, area, grouped bar, horizontal bar, scatter, candlestick and sparklines.**
 
 [![CI](https://github.com/Arax7X/atlas-chart/actions/workflows/ci.yml/badge.svg)](https://github.com/Arax7X/atlas-chart/actions/workflows/ci.yml)
 ![Dependencies](https://img.shields.io/badge/dependencies-0-7fdcef)
@@ -13,6 +13,14 @@
 | --- | --- |
 | <img src="docs/line.svg" alt="Line chart of weekly active users by platform"> | <img src="docs/bar.svg" alt="Grouped bar chart of monthly revenue for two years"> |
 | <img src="docs/scatter.svg" alt="Scatter chart of latency against payload size"> | <img src="docs/area.svg" alt="Area chart of storage used, light theme"> |
+
+<img src="docs/hbar.svg" alt="Horizontal bar chart ranking the top pages by visits" width="100%">
+
+**Sparklines** sit inline in tables and text: close price <img src="docs/spark.svg" alt="Sparkline of the close price" height="20"> · Android users <img src="docs/spark-light.svg" alt="Sparkline of Android users, light theme" height="20">
+
+| Metric | Last 60 days |
+| --- | --- |
+| Close price | <img src="docs/spark.svg" alt="Close price trend" width="160"> |
 
 <sub>All charts above use generated sample data from [`examples/data`](examples/data) and are rebuilt by CI, so they always match the code.</sub>
 
@@ -40,6 +48,8 @@ atlas-chart line   prices.csv  -x date -y close -o close.svg --title "Close pric
 atlas-chart bar    revenue.csv --theme light -o revenue.svg
 atlas-chart candle prices.csv  -x date -o candles.svg
 atlas-chart scatter latency.csv -x payload_kb -y EU,US -o latency.svg
+atlas-chart hbar   pages.csv   -x page -y visits --sort desc --top 10 -o top-pages.svg
+atlas-chart spark  prices.csv  -y close -o trend.svg
 cat data.csv | atlas-chart area - > area.svg
 ```
 
@@ -53,6 +63,8 @@ cat data.csv | atlas-chart area - > area.svg
 | `--size WxH` | size in pixels (default: 960x540) |
 | `--zero`, `--no-zero` | force the y axis to include zero, or not |
 | `--ohlc O,H,L,C` | candle columns (default: open,high,low,close) |
+| `--sort desc\|asc`, `--top N` | horizontal bars: sort, and keep the first N |
+| `--bg` | sparklines: paint the theme background (default: transparent, so it fits light and dark pages) |
 
 Exit codes: `0` success, `1` file error, `2` bad arguments or data. Errors say which row and column is wrong.
 
@@ -76,6 +88,8 @@ let svg = Chart::new()
     .to_svg()?;
 std::fs::write("revenue.svg", svg)?;
 ```
+
+For rankings, use `BarList::new().item("label", value).order(Order::Descending).top(10)`. For a tiny trend, use `Sparkline::new(values)`, which is 160×40 and transparent by default.
 
 Use `.line()`, `.area()` and `.bar()` with category labels, `.scatter()` with `(x, y)` points, or `.candles()` with `Candle { open, high, low, close }`. Pass `f64::NAN` for a missing value, and the line breaks there. Rendering returns a `ChartError` that explains what's wrong (mismatched lengths, too many series, mixed chart kinds) rather than drawing something misleading.
 

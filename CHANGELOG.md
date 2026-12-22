@@ -4,6 +4,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-22
+
+### Added
+- `BarList`: horizontal bar charts for rankings and long category names, with sorting, a top-N limit, value labels at the bar ends, negative values, and long labels shortened with "…" (the full text stays in the tooltip). CLI: `atlas-chart hbar`.
+- `Sparkline`: tiny trend charts with no axes, transparent by default so they fit light and dark pages. CLI: `atlas-chart spark`.
+
 ## [0.1.0] - 2026-12-18
 
 ### Added
@@ -14,5 +20,6 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - `atlas-chart` CLI with clear errors and exit codes.
 - CI on Linux, macOS and Windows with an up-to-date check for the README gallery, plus release builds.
 
-[Unreleased]: https://github.com/Arax7X/atlas-chart/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Arax7X/atlas-chart/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Arax7X/atlas-chart/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Arax7X/atlas-chart/releases/tag/v0.1.0
