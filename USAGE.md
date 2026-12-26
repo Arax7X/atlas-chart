@@ -76,7 +76,6 @@ Use `.line()`, `.area()` and `.bar()` with category labels, `.scatter()` with `(
 ```bash
 cargo test                                   # unit, integration, CLI and doc tests
 cargo clippy --all-targets -- -D warnings
-./scripts/gallery.sh                         # rebuild the README charts
 ```
 
 CI runs on Linux, macOS and Windows and fails if the gallery is out of date. Publishing a release on GitHub builds binaries for all three and attaches them automatically.
