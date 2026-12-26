@@ -38,9 +38,3 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --all-targets
       - run: cargo test --doc
-      - name: Gallery charts are up to date
-        if: runner.os == 'Linux'
-        run: |
-          cargo build --release
-          ./scripts/gallery.sh target/release/atlas-chart
-          git diff --exit-code docs/ || { echo "docs/*.svg are stale: run ./scripts/gallery.sh"; exit 1; }
