@@ -2,7 +2,7 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.2.1
 
 - Control characters in the data no longer produce an invalid SVG
 - Huge values (above 1e300) are treated as missing instead of crashing

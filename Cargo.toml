@@ -1,6 +1,6 @@
 [package]
 name = "atlas-chart"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 description = "Clean, accessible SVG charts from Rust or straight from CSV: line, area, bar, horizontal bar, scatter, candlestick and sparklines."
 license = "MIT"
