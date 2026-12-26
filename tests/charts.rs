@@ -373,3 +373,21 @@ fn cli_hbar_and_spark() {
     ]);
     assert!(!ok && err.contains("takes one -y column"));
 }
+
+#[test]
+fn control_characters_do_not_break_the_svg() {
+    let svg = Chart::new()
+        .title("a\u{1}b")
+        .labels(["x\u{0}", "y"])
+        .bar("s\u{1f}", [1.0, 2.0])
+        .to_svg()
+        .unwrap();
+    parse(&svg);
+}
+
+#[test]
+fn absurd_values_do_not_panic() {
+    assert!(parse_number("1e308").is_none());
+    let t = Ticks::new(-1e308, 1e308, 5);
+    assert!(!t.values.is_empty() && t.values.len() < 100);
+}

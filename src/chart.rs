@@ -254,7 +254,11 @@ impl Chart {
 // ---------------------------------------------------------------------------
 
 pub(crate) fn esc(s: &str) -> String {
-    s.replace('&', "&amp;")
+    // XML cannot hold most control characters, not even as entities.
+    s.chars()
+        .filter(|&c| matches!(c, '\t' | '\n' | '\r') || (c >= ' ' && c != '\u{fffe}' && c != '\u{ffff}'))
+        .collect::<String>()
+        .replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
         .replace('"', "&quot;")

@@ -196,7 +196,7 @@ pub fn parse_number(s: &str) -> Option<f64> {
     if is_thousands(&t) {
         t = t.replace(',', "");
     }
-    t.trim().parse::<f64>().ok().filter(|v| v.is_finite())
+    t.trim().parse::<f64>().ok().filter(|v| v.abs() <= 1e300)
 }
 
 /// True for `1,234` or `-12,345,678.9` style grouping.

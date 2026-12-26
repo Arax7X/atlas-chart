@@ -51,6 +51,9 @@ impl Ticks {
             min = 0.0;
             max = 1.0;
         }
+        // Keep `max - min` finite for absurdly large values.
+        min = min.clamp(-1e300, 1e300);
+        max = max.clamp(-1e300, 1e300);
         if (max - min).abs() < f64::EPSILON {
             let pad = if min == 0.0 { 1.0 } else { min.abs() * 0.1 };
             min -= pad;
