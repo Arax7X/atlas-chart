@@ -83,3 +83,7 @@ CI runs on Linux, macOS and Windows and fails if the gallery is out of date. Pub
 ## License
 
 [MIT](LICENSE) © 2026 [Arax7X](https://github.com/Arax7X)
+
+## Goals and European numbers
+
+`--target 100` draws a dashed goal line. Numbers such as `12,50` and `1.234,50` are read as decimals.
