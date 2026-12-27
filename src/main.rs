@@ -29,6 +29,7 @@ OPTIONS
   --theme dark|light  color theme (default: dark)
   --size WxH          size in pixels (default: 960x540)
   --zero / --no-zero  force the y axis to include zero, or not
+  --target VALUE      dashed goal or limit line
   --ohlc O,H,L,C      candle columns (default: open,high,low,close)
   --sort desc|asc     hbar: sort the bars (default: file order)
   --top N             hbar: keep the first N bars after sorting
@@ -60,6 +61,7 @@ struct Opts {
     theme: Option<String>,
     size: Option<(u32, u32)>,
     zero: Option<bool>,
+    target: Option<f64>,
     ohlc: Option<String>,
     sort: Option<String>,
     top: Option<usize>,
@@ -98,6 +100,13 @@ fn parse_args() -> Result<Option<Opts>, String> {
                 );
             }
             "--bg" => o.bg = true,
+            "--target" => {
+                let v = need(&mut it, "--target")?;
+                o.target = Some(
+                    atlas_chart::csv::parse_number(&v)
+                        .ok_or_else(|| format!("--target expects a number, got `{v}`"))?,
+                );
+            }
             "--zero" => o.zero = Some(true),
             "--no-zero" => o.zero = Some(false),
             "--size" => {
@@ -242,6 +251,9 @@ fn build(o: &Opts, table: &Table) -> Result<Chart, String> {
     }
     if let Some((w, h)) = o.size {
         chart = chart.size(w, h);
+    }
+    if let Some(target) = o.target {
+        chart = chart.target(target);
     }
     if let Some(z) = o.zero {
         chart = chart.include_zero(z);

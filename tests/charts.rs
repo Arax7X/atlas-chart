@@ -415,3 +415,12 @@ fn a_target_line_is_drawn_inside_the_axis() {
         .unwrap();
     assert!(line.attribute("y1").unwrap().parse::<f64>().unwrap() > 0.0);
 }
+
+#[test]
+fn target_flag_needs_a_number() {
+    let out = Command::new(env!("CARGO_BIN_EXE_atlas-chart"))
+        .args(["line", "-", "--target", "soon"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+}
