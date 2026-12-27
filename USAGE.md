@@ -87,3 +87,9 @@ CI runs on Linux, macOS and Windows and fails if the gallery is out of date. Pub
 ## Goals and European numbers
 
 `--target 100` draws a dashed goal line. Numbers such as `12,50` and `1.234,50` are read as decimals.
+
+## Adding up rows
+
+```sh
+atlas-chart hbar visits.csv -x page -y visits --sum --sort desc --top 10
+```
