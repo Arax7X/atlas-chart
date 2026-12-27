@@ -400,3 +400,18 @@ fn decimal_commas_are_read() {
     let us = Table::parse("m;value\nJan;1,234\nFeb;2.5\n").unwrap();
     assert_eq!(us.numbers(1).unwrap(), [1234.0, 2.5]);
 }
+
+#[test]
+fn a_target_line_is_drawn_inside_the_axis() {
+    let svg = month_chart()
+        .bar("sales", [1.0, 2.0, 3.0, 4.0])
+        .target(10.0)
+        .to_svg()
+        .unwrap();
+    let doc = parse(&svg);
+    let line = doc
+        .descendants()
+        .find(|n| n.attribute("class") == Some("target"))
+        .unwrap();
+    assert!(line.attribute("y1").unwrap().parse::<f64>().unwrap() > 0.0);
+}

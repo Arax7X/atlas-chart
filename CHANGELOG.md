@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `Chart::target` draws a dashed goal or limit line.
 - Numbers with a decimal comma, such as `12,50` or `1.234,50`, are read.
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).

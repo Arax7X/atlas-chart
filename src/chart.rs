@@ -109,6 +109,7 @@ pub struct Chart {
     points: Vec<PointSet>,
     candles: Vec<Candle>,
     include_zero: Option<bool>,
+    target: Option<f64>,
 }
 
 impl Default for Chart {
@@ -132,6 +133,7 @@ impl Chart {
             points: Vec::new(),
             candles: Vec::new(),
             include_zero: None,
+            target: None,
         }
     }
 
@@ -181,6 +183,12 @@ impl Chart {
     /// By default bars and areas include zero and lines don't.
     pub fn include_zero(mut self, yes: bool) -> Self {
         self.include_zero = Some(yes);
+        self
+    }
+
+    /// A dashed horizontal line, for a goal or a limit.
+    pub fn target(mut self, value: f64) -> Self {
+        self.target = Some(value).filter(|v| v.is_finite());
         self
     }
 
@@ -407,6 +415,7 @@ impl<'a> Renderer<'a> {
         if ys.is_empty() {
             return Err(ChartError::NoData);
         }
+        ys.extend(c.target);
         let mut ymin = ys.iter().copied().fold(f64::INFINITY, f64::min);
         let mut ymax = ys.iter().copied().fold(f64::NEG_INFINITY, f64::max);
         let wants_zero = c
@@ -612,6 +621,18 @@ impl<'a> Renderer<'a> {
             self.draw_areas_and_lines(&plot, &ys_map, base_y);
             self.draw_candles(&plot, &ys_map);
             self.direct_labels(&plot, &ys_map, &direct);
+        }
+
+        if let Some(target) = c.target {
+            let yy = px(ys_map.map(target));
+            let _ = write!(
+                self.out,
+                r#"<line class="target" x1="{}" x2="{}" y1="{yy}" y2="{yy}" stroke="{}" stroke-width="1.5" stroke-dasharray="6 4"><title>Target: {}</title></line>"#,
+                px(plot.left),
+                px(plot.right),
+                self.t.muted,
+                value(target)
+            );
         }
 
         self.out.push_str("</svg>\n");
