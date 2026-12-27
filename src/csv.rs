@@ -141,6 +141,7 @@ impl Table {
 
     /// The numeric values of a column. Empty cells become `NaN` (a gap).
     pub fn numbers(&self, col: usize) -> Result<Vec<f64>, CsvError> {
+        let comma = self.uses_decimal_comma(col);
         self.rows
             .iter()
             .enumerate()
@@ -149,7 +150,7 @@ impl Table {
                 if cell.is_empty() || cell.eq_ignore_ascii_case("na") || cell.eq_ignore_ascii_case("null") {
                     return Ok(f64::NAN);
                 }
-                parse_number(cell).ok_or_else(|| {
+                parse_cell(cell, comma).ok_or_else(|| {
                     CsvError(format!(
                         "row {}, column `{}`: `{cell}` is not a number",
                         i + 2,
@@ -160,10 +161,22 @@ impl Table {
             .collect()
     }
 
+    /// True when a cell such as `12,50` shows that the comma marks decimals.
+    /// `1,234` alone stays a thousands separator.
+    fn uses_decimal_comma(&self, col: usize) -> bool {
+        self.rows.iter().any(|r| {
+            let cell = r[col].trim();
+            cell.rsplit_once(',').is_some_and(|(_, after)| {
+                matches!(after.len(), 1 | 2) && after.chars().all(|c| c.is_ascii_digit())
+            }) && parse_cell(cell, true).is_some()
+        })
+    }
+
     /// Columns where every non-empty cell is a number.
     pub fn numeric_columns(&self) -> Vec<usize> {
         (0..self.headers.len())
             .filter(|&c| {
+                let comma = self.uses_decimal_comma(c);
                 let mut any = false;
                 let ok = self.rows.iter().all(|r| {
                     let cell = r[c].trim();
@@ -171,11 +184,19 @@ impl Table {
                         return true;
                     }
                     any = true;
-                    parse_number(cell).is_some()
+                    parse_cell(cell, comma).is_some()
                 });
                 ok && any
             })
             .collect()
+    }
+}
+
+fn parse_cell(cell: &str, decimal_comma: bool) -> Option<f64> {
+    if decimal_comma {
+        parse_number(&cell.replace('.', "").replace(',', "."))
+    } else {
+        parse_number(cell)
     }
 }
 

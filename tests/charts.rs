@@ -391,3 +391,12 @@ fn absurd_values_do_not_panic() {
     let t = Ticks::new(-1e308, 1e308, 5);
     assert!(!t.values.is_empty() && t.values.len() < 100);
 }
+
+#[test]
+fn decimal_commas_are_read() {
+    let t = Table::parse("m;value\nJan;12,50\nFeb;1.234,5\nMar;7\n").unwrap();
+    assert_eq!(t.numbers(1).unwrap(), [12.5, 1234.5, 7.0]);
+    assert_eq!(t.numeric_columns(), [1]);
+    let us = Table::parse("m;value\nJan;1,234\nFeb;2.5\n").unwrap();
+    assert_eq!(us.numbers(1).unwrap(), [1234.0, 2.5]);
+}
