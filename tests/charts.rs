@@ -424,3 +424,16 @@ fn target_flag_needs_a_number() {
         .unwrap();
     assert_eq!(out.status.code(), Some(2));
 }
+
+#[test]
+fn hbar_sum_merges_labels() {
+    let file = std::env::temp_dir().join(format!("sum-{}.csv", std::process::id()));
+    std::fs::write(&file, "page,visits\nhome,2\ndocs,1\nhome,3\n").unwrap();
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_atlas-chart"))
+        .args(["hbar", file.to_str().unwrap(), "--sum"])
+        .output()
+        .unwrap();
+    let svg = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success());
+    assert_eq!(svg.matches(">home<").count(), 1, "{svg}");
+}

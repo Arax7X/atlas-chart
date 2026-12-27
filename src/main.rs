@@ -33,6 +33,7 @@ OPTIONS
   --ohlc O,H,L,C      candle columns (default: open,high,low,close)
   --sort desc|asc     hbar: sort the bars (default: file order)
   --top N             hbar: keep the first N bars after sorting
+  --sum               hbar: add up rows that share a label
   --bg                spark: paint the theme background (default: transparent)
 
 EXAMPLES
@@ -66,6 +67,7 @@ struct Opts {
     sort: Option<String>,
     top: Option<usize>,
     bg: bool,
+    sum: bool,
 }
 
 fn parse_args() -> Result<Option<Opts>, String> {
@@ -100,6 +102,7 @@ fn parse_args() -> Result<Option<Opts>, String> {
                 );
             }
             "--bg" => o.bg = true,
+            "--sum" => o.sum = true,
             "--target" => {
                 let v = need(&mut it, "--target")?;
                 o.target = Some(
@@ -144,6 +147,20 @@ fn theme_of(o: &Opts) -> Result<Option<Theme>, String> {
     }
 }
 
+/// One entry per label, in the order each first appears. Empty cells add nothing.
+fn sum_by_label(items: Vec<(String, f64)>) -> Vec<(String, f64)> {
+    let mut out: Vec<(String, f64)> = Vec::new();
+    for (label, value) in items {
+        match out.iter_mut().find(|(known, _)| *known == label) {
+            Some((_, total)) if total.is_nan() => *total = value,
+            Some((_, total)) if !value.is_nan() => *total += value,
+            Some(_) => {}
+            None => out.push((label, value)),
+        }
+    }
+    out
+}
+
 /// Renders the kinds that aren't built with `Chart`: hbar and spark.
 fn render_special(o: &Opts, table: &Table) -> Result<Option<String>, String> {
     let e = |e: atlas_chart::csv::CsvError| e.to_string();
@@ -171,7 +188,11 @@ fn render_special(o: &Opts, table: &Table) -> Result<Option<String>, String> {
             };
             let y_col = numeric_y(Some(x_col))?;
             let values = table.numbers(y_col).map_err(e)?;
-            let mut bars = BarList::new().items(table.text(x_col).into_iter().zip(values));
+            let mut items: Vec<(String, f64)> = table.text(x_col).into_iter().zip(values).collect();
+            if o.sum {
+                items = sum_by_label(items);
+            }
+            let mut bars = BarList::new().items(items);
             bars = match o.sort.as_deref() {
                 None | Some("none") => bars,
                 Some("desc") => bars.order(Order::Descending),
