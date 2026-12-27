@@ -29,7 +29,7 @@ OPTIONS
   --theme dark|light  color theme (default: dark)
   --size WxH          size in pixels (default: 960x540)
   --zero / --no-zero  force the y axis to include zero, or not
-  --target VALUE      dashed goal or limit line
+  --target VALUE      dashed goal or limit line; `avg` draws the average
   --ohlc O,H,L,C      candle columns (default: open,high,low,close)
   --sort desc|asc     hbar: sort the bars (default: file order)
   --top N             hbar: keep the first N bars after sorting
@@ -105,6 +105,11 @@ fn parse_args() -> Result<Option<Opts>, String> {
             "--sum" => o.sum = true,
             "--target" => {
                 let v = need(&mut it, "--target")?;
+                if v == "avg" {
+                    // NaN stands for "work it out from the data".
+                    o.target = Some(f64::NAN);
+                    continue;
+                }
                 o.target = Some(
                     atlas_chart::csv::parse_number(&v)
                         .ok_or_else(|| format!("--target expects a number, got `{v}`"))?,
