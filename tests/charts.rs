@@ -446,3 +446,10 @@ fn placeholders_for_missing_values_keep_the_column_numeric() {
     assert_eq!(values[0], 5.0);
     assert!(values[1..].iter().all(|v| v.is_nan()));
 }
+
+#[test]
+fn a_space_after_the_currency_sign_is_fine() {
+    use atlas_chart::csv::parse_number;
+    assert_eq!(parse_number("$ 1,200"), Some(1200.0));
+    assert_eq!(parse_number("€ 2,300.50"), Some(2300.5));
+}

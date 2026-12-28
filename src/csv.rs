@@ -215,6 +215,7 @@ pub fn parse_number(s: &str) -> Option<f64> {
         if let Some(rest) = t.strip_prefix(&format!("-{prefix}")) {
             t = format!("-{rest}");
         }
+        t = t.trim().to_string();
     }
     if let Some(rest) = t.strip_suffix('%') {
         t = rest.to_string();
