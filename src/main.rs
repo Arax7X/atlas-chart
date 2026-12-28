@@ -280,6 +280,10 @@ fn build(o: &Opts, table: &Table) -> Result<Chart, String> {
     }
     if let Some(mut target) = o.target {
         if target.is_nan() {
+            // Candles come from other columns, so an average of y_cols would mean nothing.
+            if o.kind == "candle" {
+                return Err("--target avg does not work with candle charts".into());
+            }
             let mut values = Vec::new();
             for &c in &y_cols {
                 values.extend(table.numbers(c).map_err(e)?);
