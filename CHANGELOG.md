@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A column with `NA`, `N/A` or `-` for missing values is still plotted.
 - `--target` flag on the command line.
 - `Chart::target` draws a dashed goal or limit line.
 - Numbers with a decimal comma, such as `12,50` or `1.234,50`, are read.

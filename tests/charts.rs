@@ -437,3 +437,12 @@ fn hbar_sum_merges_labels() {
     assert!(out.status.success());
     assert_eq!(svg.matches(">home<").count(), 1, "{svg}");
 }
+
+#[test]
+fn placeholders_for_missing_values_keep_the_column_numeric() {
+    let t = atlas_chart::csv::Table::parse("m,a\nJan,5\nFeb,NA\nMar,n/a\nApr,-\nMay,null\n").unwrap();
+    assert_eq!(t.numeric_columns(), vec![1]);
+    let values = t.numbers(1).unwrap();
+    assert_eq!(values[0], 5.0);
+    assert!(values[1..].iter().all(|v| v.is_nan()));
+}

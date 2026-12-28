@@ -147,7 +147,7 @@ impl Table {
             .enumerate()
             .map(|(i, r)| {
                 let cell = r[col].trim();
-                if cell.is_empty() || cell.eq_ignore_ascii_case("na") || cell.eq_ignore_ascii_case("null") {
+                if is_missing(cell) {
                     return Ok(f64::NAN);
                 }
                 parse_cell(cell, comma).ok_or_else(|| {
@@ -180,7 +180,7 @@ impl Table {
                 let mut any = false;
                 let ok = self.rows.iter().all(|r| {
                     let cell = r[c].trim();
-                    if cell.is_empty() {
+                    if is_missing(cell) {
                         return true;
                     }
                     any = true;
@@ -190,6 +190,11 @@ impl Table {
             })
             .collect()
     }
+}
+
+/// Ways exports write "no value here".
+fn is_missing(cell: &str) -> bool {
+    cell.is_empty() || cell == "-" || ["na", "n/a", "null"].iter().any(|w| cell.eq_ignore_ascii_case(w))
 }
 
 fn parse_cell(cell: &str, decimal_comma: bool) -> Option<f64> {
