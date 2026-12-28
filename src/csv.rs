@@ -207,7 +207,12 @@ fn parse_cell(cell: &str, decimal_comma: bool) -> Option<f64> {
 
 /// Parses numbers like `1234.5`, `1,234.5`, `$99`, `-3%`, `1_000`.
 pub fn parse_number(s: &str) -> Option<f64> {
-    let mut t = s.trim().replace('_', "");
+    let trimmed = s.trim();
+    // Accountants write a negative amount in brackets: `(1,200)` is -1200.
+    if let Some(inner) = trimmed.strip_prefix('(').and_then(|r| r.strip_suffix(')')) {
+        return parse_number(inner).filter(|v| *v >= 0.0).map(|v| -v);
+    }
+    let mut t = trimmed.replace('_', "");
     for prefix in ['$', '€', '£', '¥'] {
         if let Some(rest) = t.strip_prefix(prefix) {
             t = rest.to_string();

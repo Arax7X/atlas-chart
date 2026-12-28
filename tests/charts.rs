@@ -453,3 +453,12 @@ fn a_space_after_the_currency_sign_is_fine() {
     assert_eq!(parse_number("$ 1,200"), Some(1200.0));
     assert_eq!(parse_number("€ 2,300.50"), Some(2300.5));
 }
+
+#[test]
+fn amounts_in_brackets_are_negative() {
+    use atlas_chart::csv::parse_number;
+    assert_eq!(parse_number("(1,200)"), Some(-1200.0));
+    assert_eq!(parse_number("($45.50)"), Some(-45.5));
+    assert_eq!(parse_number("(-5)"), None);
+    assert_eq!(parse_number("()"), None);
+}
