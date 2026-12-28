@@ -93,3 +93,7 @@ CI runs on Linux, macOS and Windows and fails if the gallery is out of date. Pub
 ```sh
 atlas-chart hbar visits.csv -x page -y visits --sum --sort desc --top 10
 ```
+
+## Average line
+
+`--target avg` draws the dashed line at the average of the plotted columns, for line, area, bar and scatter charts.

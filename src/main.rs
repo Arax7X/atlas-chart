@@ -278,7 +278,18 @@ fn build(o: &Opts, table: &Table) -> Result<Chart, String> {
     if let Some((w, h)) = o.size {
         chart = chart.size(w, h);
     }
-    if let Some(target) = o.target {
+    if let Some(mut target) = o.target {
+        if target.is_nan() {
+            let mut values = Vec::new();
+            for &c in &y_cols {
+                values.extend(table.numbers(c).map_err(e)?);
+            }
+            values.retain(|v| v.is_finite());
+            if values.is_empty() {
+                return Err("--target avg needs at least one number".into());
+            }
+            target = values.iter().sum::<f64>() / values.len() as f64;
+        }
         chart = chart.target(target);
     }
     if let Some(z) = o.zero {
