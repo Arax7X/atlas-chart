@@ -485,7 +485,7 @@ impl<'a> Renderer<'a> {
             top += 20.0;
         }
         if !legend.is_empty() {
-            top += 28.0;
+            top += 28.0 + 20.0 * (legend_rows(&legend, w).last().map_or(0, |p| p.1)) as f64;
         }
         top += 8.0;
         let ytick_w = yt
@@ -706,9 +706,10 @@ impl<'a> Renderer<'a> {
     }
 
     fn legend(&mut self, items: &[(String, String, &'static str)], y: f64) {
-        let mut x = 24.0;
+        let places = legend_rows(items, self.c.width as f64);
         let _ = write!(self.out, r#"<g font-size="12" fill="{}">"#, self.t.text);
-        for (name, color, shape) in items {
+        for ((name, color, shape), (x, row)) in items.iter().zip(places) {
+            let y = y + 20.0 * row as f64;
             match *shape {
                 "line" => {
                     let _ = write!(
@@ -752,7 +753,6 @@ impl<'a> Renderer<'a> {
                 px(y),
                 esc(name)
             );
-            x += 20.0 + text_width(name, 12.0) + 18.0;
         }
         self.out.push_str("</g>");
     }
@@ -1030,6 +1030,25 @@ impl<'a> Renderer<'a> {
         let _ = write!(d, " Y axis from {} to {}.", yt.label(yt.min), yt.label(yt.max));
         d
     }
+}
+
+/// Where each legend item starts: its x position and its row, wrapping
+/// before an item would run off a chart `width` pixels wide.
+fn legend_rows(items: &[(String, String, &'static str)], width: f64) -> Vec<(f64, usize)> {
+    let (mut x, mut row) = (24.0, 0);
+    items
+        .iter()
+        .map(|(name, _, _)| {
+            let w = 20.0 + text_width(name, 12.0);
+            if x > 24.0 && x + w > width - 24.0 {
+                x = 24.0;
+                row += 1;
+            }
+            let at = (x, row);
+            x += w + 18.0;
+            at
+        })
+        .collect()
 }
 
 fn seg_is_single(segments: &[Vec<(f64, f64)>], x: f64) -> bool {

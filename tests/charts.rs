@@ -490,3 +490,26 @@ fn large_values_are_written_without_padding_zeros() {
         assert!(svg.contains(text), "{text}");
     }
 }
+
+#[test]
+fn a_long_legend_wraps_instead_of_leaving_the_chart() {
+    let mut chart = atlas_chart::Chart::new().labels(["Q1"]);
+    for i in 0..6 {
+        chart = chart.bar(format!("Revenue in region number {i}"), [1.0]);
+    }
+    let svg = chart.to_svg().unwrap();
+    let starts: Vec<(f64, f64)> = svg
+        .split("<text x=\"")
+        .skip(1)
+        .filter(|t| t.split("</text>").next().unwrap().contains("Revenue in region"))
+        .map(|t| {
+            let mut parts = t.split('"');
+            let x = parts.next().unwrap().parse().unwrap();
+            let y = parts.nth(1).unwrap().parse().unwrap();
+            (x, y)
+        })
+        .collect();
+    assert_eq!(starts.len(), 6);
+    assert!(starts.iter().all(|s| s.0 < 960.0 - 150.0), "{starts:?}");
+    assert!(starts[5].1 > starts[0].1, "{starts:?}");
+}
