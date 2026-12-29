@@ -513,3 +513,21 @@ fn a_long_legend_wraps_instead_of_leaving_the_chart() {
     assert!(starts.iter().all(|s| s.0 < 960.0 - 150.0), "{starts:?}");
     assert!(starts[5].1 > starts[0].1, "{starts:?}");
 }
+
+#[test]
+fn newest_first_dates_are_drawn_oldest_to_newest() {
+    let path = std::env::temp_dir().join(format!("newest-{}.csv", std::process::id()));
+    let csv = path.to_str().unwrap();
+    std::fs::write(
+        &path,
+        "date,close\n2026-01-03,103\n2026-01-02,102\n2026-01-01,101\n",
+    )
+    .unwrap();
+    let (ok, svg, err) = cli(&["spark", csv, "-y", "close"]);
+    assert!(ok, "{err}");
+    assert!(svg.contains("from 101 to 103"), "{svg}");
+    assert!(err.contains("newest first"), "{err}");
+    // A ranking keeps the order of the file.
+    let (ok, svg, _) = cli(&["hbar", csv]);
+    assert!(ok && svg.find("2026-01-03") < svg.find("2026-01-01"));
+}

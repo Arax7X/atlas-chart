@@ -166,6 +166,34 @@ fn sum_by_label(items: Vec<(String, f64)>) -> Vec<(String, f64)> {
     out
 }
 
+/// Banks and stock sites often export the newest date first, which would draw
+/// time running backwards. Turns such rows around for the charts that read
+/// left to right, and says whether it did.
+fn oldest_first(o: &Opts, table: &mut Table) -> bool {
+    if matches!(o.kind.as_str(), "hbar" | "scatter") {
+        return false;
+    }
+    let column = o.x.as_ref().map_or(Ok(0), |x| table.column(x));
+    let Ok(column) = column else {
+        return false;
+    };
+    let dates = table.text(column);
+    // Only `2026-01-31` (with or without a time) sorts safely as text.
+    let is_date = |d: &String| {
+        d.len() >= 10
+            && d.bytes().take(10).enumerate().all(|(i, b)| match i {
+                4 | 7 => b == b'-',
+                _ => b.is_ascii_digit(),
+            })
+    };
+    let backwards =
+        dates.iter().all(is_date) && dates.windows(2).all(|w| w[0] >= w[1]) && dates.first() > dates.last();
+    if backwards {
+        table.rows.reverse();
+    }
+    backwards
+}
+
 /// Renders the kinds that aren't built with `Chart`: hbar and spark.
 fn render_special(o: &Opts, table: &Table) -> Result<Option<String>, String> {
     let e = |e: atlas_chart::csv::CsvError| e.to_string();
@@ -375,7 +403,10 @@ fn run() -> Result<(), (u8, String)> {
     } else {
         std::fs::read_to_string(&o.file).map_err(|e| (1, format!("can't read {}: {e}", o.file)))?
     };
-    let table = Table::parse(&text).map_err(|e| (2, e.to_string()))?;
+    let mut table = Table::parse(&text).map_err(|e| (2, e.to_string()))?;
+    if oldest_first(&o, &mut table) {
+        eprintln!("note: the rows were newest first, so they are drawn from oldest to newest");
+    }
     let svg = match render_special(&o, &table).map_err(|e| (2, e))? {
         Some(svg) => svg,
         None => build(&o, &table)

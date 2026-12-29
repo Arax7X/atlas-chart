@@ -97,3 +97,7 @@ atlas-chart hbar visits.csv -x page -y visits --sum --sort desc --top 10
 ## Average line
 
 `--target avg` draws the dashed line at the average of the plotted columns, for line, area, bar and scatter charts.
+
+## Dates
+
+Rows dated `2026-01-31` that come newest first (common in bank and stock exports) are drawn oldest to newest.
