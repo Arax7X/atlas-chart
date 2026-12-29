@@ -462,3 +462,17 @@ fn amounts_in_brackets_are_negative() {
     assert_eq!(parse_number("(-5)"), None);
     assert_eq!(parse_number("()"), None);
 }
+
+#[test]
+fn small_values_are_not_shown_as_zero() {
+    let svg = atlas_chart::BarList::new()
+        .item("error rate", 0.004)
+        .item("eur usd", 1.0842)
+        .item("drift", -0.001)
+        .item("visits", 12.5)
+        .to_svg()
+        .unwrap();
+    for text in [">0.004<", ">1.0842<", ">-0.001<", ">12.5<"] {
+        assert!(svg.contains(text), "{text}");
+    }
+}

@@ -290,8 +290,23 @@ pub(crate) fn value(v: f64) -> String {
     if v.abs() >= 10_000.0 {
         return format_number(v, v.abs() / 100.0);
     }
-    let s = format!("{v:.2}");
-    s.trim_end_matches('0').trim_end_matches('.').to_string()
+    // Small numbers need more decimals: a rate of 0.004 is not 0, and
+    // exchange rates differ in the fourth place.
+    let decimals = if v == 0.0 || v.abs() >= 10.0 {
+        2
+    } else {
+        (4 - v.abs().log10().floor() as i32).min(12) as usize
+    };
+    trim_zeros(&format!("{v:.decimals$}"))
+}
+
+fn trim_zeros(s: &str) -> String {
+    let s = if s.contains('.') {
+        s.trim_end_matches('0').trim_end_matches('.')
+    } else {
+        s
+    };
+    if s == "-0" { "0" } else { s }.to_string()
 }
 
 /// Rough text width for layout (no font metrics in a pure-SVG renderer).
