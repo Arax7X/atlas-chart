@@ -476,3 +476,17 @@ fn small_values_are_not_shown_as_zero() {
         assert!(svg.contains(text), "{text}");
     }
 }
+
+#[test]
+fn large_values_are_written_without_padding_zeros() {
+    let svg = atlas_chart::BarList::new()
+        .item("a", 42_000.0)
+        .item("b", 45_532.0)
+        .item("c", 1_234_567.0)
+        .item("d", 999_999.0)
+        .to_svg()
+        .unwrap();
+    for text in [">42k<", ">45.53k<", ">1.23M<", ">1M<"] {
+        assert!(svg.contains(text), "{text}");
+    }
+}

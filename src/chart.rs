@@ -1,6 +1,6 @@
 //! Building and rendering charts to SVG.
 
-use crate::scale::{format_number, Linear, Ticks};
+use crate::scale::{Linear, Ticks};
 use crate::theme::Theme;
 use std::fmt::{self, Write as _};
 
@@ -288,7 +288,16 @@ pub(crate) fn value(v: f64) -> String {
         return "–".into();
     }
     if v.abs() >= 10_000.0 {
-        return format_number(v, v.abs() / 100.0);
+        // The cut-offs sit just under a round million and billion, so that
+        // nothing is written as "1000k".
+        let (unit, suffix) = if v.abs() >= 999_995_000.0 {
+            (1e9, "B")
+        } else if v.abs() >= 999_995.0 {
+            (1e6, "M")
+        } else {
+            (1e3, "k")
+        };
+        return trim_zeros(&format!("{:.2}", v / unit)) + suffix;
     }
     // Small numbers need more decimals: a rate of 0.004 is not 0, and
     // exchange rates differ in the fourth place.
