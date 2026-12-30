@@ -150,7 +150,7 @@ impl Table {
 
     /// The numeric values of a column. Empty cells become `NaN` (a gap).
     pub fn numbers(&self, col: usize) -> Result<Vec<f64>, CsvError> {
-        let comma = self.uses_decimal_comma(col);
+        let comma = self.comma_is_decimal(col);
         self.rows
             .iter()
             .enumerate()
@@ -183,11 +183,40 @@ impl Table {
         })
     }
 
+    /// Decides how to read one column. A column such as `1.250` has no decimals
+    /// of its own to go by, so another column with decimal commas settles it.
+    fn comma_is_decimal(&self, col: usize) -> bool {
+        self.uses_decimal_comma(col)
+            || (self.uses_dot_thousands(col)
+                && (0..self.headers.len()).any(|c| c != col && self.uses_decimal_comma(c)))
+    }
+
+    /// True when every dot in the column separates groups of three digits.
+    fn uses_dot_thousands(&self, col: usize) -> bool {
+        let mut dotted = false;
+        let all = self.rows.iter().all(|r| {
+            let cell = r[col].trim();
+            let bare = cell.trim_matches(|c| "()-%$€£¥ \u{a0}".contains(c));
+            if is_missing(cell) || !bare.contains('.') {
+                return !bare.contains(',');
+            }
+            dotted = true;
+            let mut groups = bare.split('.');
+            let digits = |g: &str| g.bytes().all(|b| b.is_ascii_digit());
+            let first = groups.next().unwrap_or_default();
+            (1..=3).contains(&first.len())
+                && !first.starts_with('0')
+                && digits(first)
+                && groups.all(|g| g.len() == 3 && digits(g))
+        });
+        all && dotted
+    }
+
     /// Columns where every non-empty cell is a number.
     pub fn numeric_columns(&self) -> Vec<usize> {
         (0..self.headers.len())
             .filter(|&c| {
-                let comma = self.uses_decimal_comma(c);
+                let comma = self.comma_is_decimal(c);
                 let mut any = false;
                 let ok = self.rows.iter().all(|r| {
                     let cell = r[c].trim();

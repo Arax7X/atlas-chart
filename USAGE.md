@@ -86,7 +86,7 @@ CI runs on Linux, macOS and Windows and fails if the gallery is out of date. Pub
 
 ## Goals and European numbers
 
-`--target 100` draws a dashed goal line. Numbers such as `12,50` and `1.234,50` are read as decimals.
+`--target 100` draws a dashed goal line. Numbers such as `12,50` and `1.234,50` are read as decimals. When one column has decimal commas, a column such as `1.250` in the same file is read as 1250.
 
 ## Adding up rows
 
