@@ -558,3 +558,25 @@ fn amounts_may_end_in_a_currency_sign_or_percent() {
     assert_eq!(parse_number("99 $"), Some(99.0));
     assert_eq!(parse_number("€"), None);
 }
+
+#[test]
+fn bar_and_line_charts_can_sum_repeated_labels() {
+    let file = std::env::temp_dir().join(format!("sum-bar-{}.csv", std::process::id()));
+    std::fs::write(&file, "month,sales\nJan,10\nJan,32\nFeb,5\n").unwrap();
+    for kind in ["bar", "line", "area"] {
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_atlas-chart"))
+            .args([kind, file.to_str().unwrap(), "--sum", "--target", "avg"])
+            .output()
+            .unwrap();
+        let svg = String::from_utf8(out.stdout).unwrap();
+        assert!(out.status.success(), "{kind}");
+        assert!(svg.contains("42"), "{kind}: Jan is 10 + 32");
+        assert_eq!(svg.matches(">Jan<").count(), 1, "{kind}");
+    }
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_atlas-chart"))
+        .args(["candle", file.to_str().unwrap(), "--sum"])
+        .output()
+        .unwrap();
+    std::fs::remove_file(&file).unwrap();
+    assert_eq!(out.status.code(), Some(2));
+}

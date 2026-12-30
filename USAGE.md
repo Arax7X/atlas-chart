@@ -94,6 +94,8 @@ CI runs on Linux, macOS and Windows and fails if the gallery is out of date. Pub
 atlas-chart hbar visits.csv -x page -y visits --sum --sort desc --top 10
 ```
 
+`--sum` works the same way for `line`, `area` and `bar` charts: one point per x value, adding up every y column. This turns an export with one row per sale into a chart per day or month.
+
 ## Average line
 
 `--target avg` draws the dashed line at the average of the plotted columns, for line, area, bar and scatter charts.

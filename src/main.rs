@@ -33,7 +33,7 @@ OPTIONS
   --ohlc O,H,L,C      candle columns (default: open,high,low,close)
   --sort desc|asc     hbar: sort the bars (default: file order)
   --top N             hbar: keep the first N bars after sorting
-  --sum               hbar: add up rows that share a label
+  --sum               line, area, bar, hbar: add up rows that share a label
   --bg                spark: paint the theme background (default: transparent)
 
 EXAMPLES
@@ -286,6 +286,22 @@ fn build(o: &Opts, table: &Table) -> Result<Chart, String> {
             .collect(),
     };
 
+    if o.sum && !matches!(o.kind.as_str(), "line" | "area" | "bar") {
+        return Err("--sum works with line, area, bar and hbar charts".into());
+    }
+    // With --sum, rows that share an x label become one point.
+    let labels = table.text(x_col);
+    let series = |c: usize| -> Result<(Vec<String>, Vec<f64>), String> {
+        let values = table.numbers(c).map_err(e)?;
+        Ok(if o.sum {
+            sum_by_label(labels.iter().cloned().zip(values).collect())
+                .into_iter()
+                .unzip()
+        } else {
+            (labels.clone(), values)
+        })
+    };
+
     let mut chart = Chart::new();
     if let Some(t) = &o.title {
         chart = chart.title(t);
@@ -314,7 +330,7 @@ fn build(o: &Opts, table: &Table) -> Result<Chart, String> {
             }
             let mut values = Vec::new();
             for &c in &y_cols {
-                values.extend(table.numbers(c).map_err(e)?);
+                values.extend(series(c)?.1);
             }
             values.retain(|v| v.is_finite());
             if values.is_empty() {
@@ -333,10 +349,10 @@ fn build(o: &Opts, table: &Table) -> Result<Chart, String> {
             if y_cols.is_empty() {
                 return Err("no numeric columns to plot; pick them with -y".into());
             }
-            chart = chart.labels(table.text(x_col));
             for c in y_cols {
                 let name = table.headers[c].clone();
-                let values = table.numbers(c).map_err(e)?;
+                let (labels, values) = series(c)?;
+                chart = chart.labels(labels);
                 chart = match o.kind.as_str() {
                     "line" => chart.line(name, values),
                     "area" => chart.area(name, values),
