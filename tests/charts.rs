@@ -539,3 +539,10 @@ fn commas_inside_a_quoted_header_are_not_separators() {
     let t = Table::parse("month\t\"Sales, net, EUR\"\nJan\t10\n").unwrap();
     assert_eq!(t.rows[0], ["Jan", "10"]);
 }
+
+#[test]
+fn trailing_rows_of_bare_separators_are_not_data() {
+    let t = Table::parse("month,sales\nJan,10\n,\nMar,12\n,\n , \n,").unwrap();
+    assert_eq!(t.rows.len(), 3, "a gap in the middle stays");
+    assert_eq!(t.text(0), ["Jan", "", "Mar"]);
+}

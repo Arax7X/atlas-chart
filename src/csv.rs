@@ -99,6 +99,13 @@ impl Table {
             .into_iter()
             .map(|h| h.trim().to_string())
             .collect();
+        // Spreadsheets often end an export with rows of bare separators.
+        while records
+            .last()
+            .is_some_and(|r| r.iter().all(|f| f.trim().is_empty()))
+        {
+            records.pop();
+        }
         for (i, r) in records.iter_mut().enumerate() {
             if r.len() > headers.len() {
                 return Err(CsvError(format!(
