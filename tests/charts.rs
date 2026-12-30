@@ -546,3 +546,15 @@ fn trailing_rows_of_bare_separators_are_not_data() {
     assert_eq!(t.rows.len(), 3, "a gap in the middle stays");
     assert_eq!(t.text(0), ["Jan", "", "Mar"]);
 }
+
+#[test]
+fn amounts_may_end_in_a_currency_sign_or_percent() {
+    let t =
+        Table::parse("m;cost;share;loss\nJan;10,50 €;12,5%;(1,50 €)\nFeb;1.200,00€;8,0 %;2,00 €\n").unwrap();
+    assert_eq!(t.numeric_columns(), [1, 2, 3]);
+    assert_eq!(t.numbers(1).unwrap(), [10.5, 1200.0]);
+    assert_eq!(t.numbers(2).unwrap(), [12.5, 8.0]);
+    assert_eq!(t.numbers(3).unwrap(), [-1.5, 2.0]);
+    assert_eq!(parse_number("99 $"), Some(99.0));
+    assert_eq!(parse_number("€"), None);
+}

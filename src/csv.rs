@@ -176,6 +176,8 @@ impl Table {
         self.rows.iter().any(|r| {
             let cell = r[col].trim();
             cell.rsplit_once(',').is_some_and(|(_, after)| {
+                // `12,50 €`, `12,5%` and `(12,50)` still end in decimals.
+                let after = after.trim_end_matches(|c| ")%$€£¥ \u{a0}".contains(c));
                 matches!(after.len(), 1 | 2) && after.chars().all(|c| c.is_ascii_digit())
             }) && parse_cell(cell, true).is_some()
         })
@@ -231,8 +233,9 @@ pub fn parse_number(s: &str) -> Option<f64> {
         }
         t = t.trim().to_string();
     }
-    if let Some(rest) = t.strip_suffix('%') {
-        t = rest.to_string();
+    // The sign may also follow the amount, as in `12,50 €`.
+    if let Some(rest) = t.strip_suffix(['%', '$', '€', '£', '¥']) {
+        t = rest.trim().to_string();
     }
     if is_thousands(&t) {
         t = t.replace(',', "");

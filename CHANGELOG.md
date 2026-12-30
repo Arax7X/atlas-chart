@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- European amounts such as `12,50 €` and `12,5%` are read, so their column is no longer left out.
 - Empty rows of bare separators at the end of a file are ignored.
 - A comma inside a quoted column name no longer confuses the separator detection.
 - Amounts in brackets, such as `(1,200)`, are read as negative.
