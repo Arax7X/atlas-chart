@@ -531,3 +531,11 @@ fn newest_first_dates_are_drawn_oldest_to_newest() {
     let (ok, svg, _) = cli(&["hbar", csv]);
     assert!(ok && svg.find("2026-01-03") < svg.find("2026-01-01"));
 }
+
+#[test]
+fn commas_inside_a_quoted_header_are_not_separators() {
+    let t = Table::parse("month;\"Sales, net, EUR\"\nJan;10\n").unwrap();
+    assert_eq!(t.headers, ["month", "Sales, net, EUR"]);
+    let t = Table::parse("month\t\"Sales, net, EUR\"\nJan\t10\n").unwrap();
+    assert_eq!(t.rows[0], ["Jan", "10"]);
+}

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A comma inside a quoted column name no longer confuses the separator detection.
 - Amounts in brackets, such as `(1,200)`, are read as negative.
 - Amounts with a space after the currency sign, such as `$ 1,200`, are read.
 - A column with `NA`, `N/A` or `-` for missing values is still plotted.

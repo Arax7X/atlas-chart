@@ -22,10 +22,12 @@ impl fmt::Display for CsvError {
 impl std::error::Error for CsvError {}
 
 fn detect_delimiter(first_line: &str) -> char {
+    // A comma inside a quoted header such as "Sales, net" separates nothing.
+    let outside: String = first_line.split('"').step_by(2).collect();
     [',', ';', '\t']
         .into_iter()
-        .max_by_key(|d| first_line.matches(*d).count())
-        .filter(|d| first_line.contains(*d))
+        .max_by_key(|d| outside.matches(*d).count())
+        .filter(|d| outside.contains(*d))
         .unwrap_or(',')
 }
 
