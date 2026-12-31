@@ -588,3 +588,18 @@ fn decimal_commas_with_three_or_four_places_are_not_thousands() {
     assert_eq!(t.numbers(2).unwrap(), [1.2345, 2.5]);
     assert_eq!(t.numeric_columns(), [1, 2]);
 }
+
+#[test]
+fn axis_labels_stay_distinct_when_the_steps_are_tiny_next_to_the_values() {
+    use atlas_chart::scale::Ticks;
+    for (lo, hi) in [
+        (1_000_000.0, 1_000_001.0),
+        (0.000_000_1, 0.000_000_9),
+        (20_000.0, 20_000.5),
+    ] {
+        let t = Ticks::new(lo, hi, 6);
+        let mut labels: Vec<String> = t.values.iter().map(|v| t.label(*v)).collect();
+        labels.dedup();
+        assert_eq!(labels.len(), t.values.len(), "{lo}..{hi}: {labels:?}");
+    }
+}

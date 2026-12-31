@@ -90,12 +90,12 @@ fn decimals_for(step: f64) -> usize {
     if step == 0.0 || !step.is_finite() {
         return 0;
     }
-    (0..=8)
+    (0..=12)
         .find(|&d| {
             let scaled = step * 10f64.powi(d as i32);
-            (scaled - scaled.round()).abs() < 1e-6 * scaled.max(1.0)
+            (scaled - scaled.round()).abs() < 1e-6 * scaled
         })
-        .unwrap_or(8)
+        .unwrap_or(12)
 }
 
 fn round_to(v: f64, decimals: usize) -> f64 {
@@ -119,17 +119,13 @@ fn format_scaled(v: f64, step: f64, extent: f64) -> String {
     if v == 0.0 {
         return "0".into();
     }
-    let (unit, suffix) = if extent >= 1e9 {
-        (1e9, "B")
-    } else if extent >= 1e6 {
-        (1e6, "M")
-    } else if extent >= 1e4 {
-        (1e3, "k")
-    } else {
-        (1.0, "")
-    };
-    let decimals = decimals_for(step / unit);
-    let mut s = format!("{:.*}", decimals.min(6), v / unit);
+    // A unit is only worth it while the steps stay short in it: from
+    // 1,000,000 to 1,000,001 writing millions would need seven decimals.
+    let (unit, suffix) = [(1e9, 1e9, "B"), (1e6, 1e6, "M"), (1e4, 1e3, "k")]
+        .into_iter()
+        .find(|&(from, unit, _)| extent >= from && decimals_for(step / unit) <= 3)
+        .map_or((1.0, ""), |(_, unit, suffix)| (unit, suffix));
+    let mut s = format!("{:.*}", decimals_for(step / unit), v / unit);
     if s.starts_with('-') && s[1..].chars().all(|c| c == '0' || c == '.') {
         s.remove(0);
     }
