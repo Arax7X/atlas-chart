@@ -175,10 +175,12 @@ impl Table {
     fn uses_decimal_comma(&self, col: usize) -> bool {
         self.rows.iter().any(|r| {
             let cell = r[col].trim();
-            cell.rsplit_once(',').is_some_and(|(_, after)| {
+            cell.rsplit_once(',').is_some_and(|(before, after)| {
                 // `12,50 €`, `12,5%` and `(12,50)` still end in decimals.
                 let after = after.trim_end_matches(|c| ")%$€£¥ \u{a0}".contains(c));
-                matches!(after.len(), 1 | 2) && after.chars().all(|c| c.is_ascii_digit())
+                // Three digits read as thousands, except in `0,125`.
+                let zero = before.trim_start_matches(|c| "(-+$€£¥ \u{a0}".contains(c)) == "0";
+                !after.is_empty() && (after.len() != 3 || zero) && after.chars().all(|c| c.is_ascii_digit())
             }) && parse_cell(cell, true).is_some()
         })
     }

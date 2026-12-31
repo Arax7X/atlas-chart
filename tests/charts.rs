@@ -580,3 +580,11 @@ fn bar_and_line_charts_can_sum_repeated_labels() {
     std::fs::remove_file(&file).unwrap();
     assert_eq!(out.status.code(), Some(2));
 }
+
+#[test]
+fn decimal_commas_with_three_or_four_places_are_not_thousands() {
+    let t = Table::parse("d;v;w\na;0,125;1,2345\nb;-0,250;2,5\n").unwrap();
+    assert_eq!(t.numbers(1).unwrap(), [0.125, -0.25]);
+    assert_eq!(t.numbers(2).unwrap(), [1.2345, 2.5]);
+    assert_eq!(t.numeric_columns(), [1, 2]);
+}
