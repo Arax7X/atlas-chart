@@ -603,3 +603,15 @@ fn axis_labels_stay_distinct_when_the_steps_are_tiny_next_to_the_values() {
         assert_eq!(labels.len(), t.values.len(), "{lo}..{hi}: {labels:?}");
     }
 }
+
+#[test]
+fn thousands_may_be_grouped_with_spaces() {
+    use atlas_chart::csv::parse_number;
+    assert_eq!(parse_number("12 345"), Some(12_345.0));
+    assert_eq!(parse_number("-1\u{202f}234\u{202f}567.5 €"), Some(-1_234_567.5));
+    let t = Table::parse("d;v\na;1\u{a0}234,50\n").unwrap();
+    assert_eq!(t.numbers(1).unwrap(), [1234.5]);
+    for text in ["1 2", "070 123 456", "12 3456"] {
+        assert_eq!(parse_number(text), None, "{text}");
+    }
+}
