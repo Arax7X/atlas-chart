@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Cutting the output short, as with `| head`, no longer ends in a panic.
 - `#N/A` and `NaN` count as missing values, so their column is no longer silently left out.
 - Options a chart cannot apply, such as `hbar --cumulative` or `bar --sort`, are refused instead of silently ignored.
 - In horizontal bar charts, negative values no longer print over the names.
