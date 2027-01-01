@@ -40,6 +40,8 @@ cat data.csv | atlas-chart area - > area.svg
 | `--theme dark\|light` | color theme (default: dark) |
 | `--size WxH` | size in pixels (default: 960x540) |
 | `--zero`, `--no-zero` | force the y axis to include zero, or not |
+| `--cumulative` | line, area, bar: show the running total |
+| `--average N` | line, area: moving average of the last N rows |
 | `--ohlc O,H,L,C` | candle columns (default: open,high,low,close) |
 | `--sort desc\|asc`, `--top N` | horizontal bars: sort, and keep the first N |
 | `--bg` | sparklines: paint the theme background (default: transparent, so it fits light and dark pages) |
