@@ -638,3 +638,20 @@ fn names_of_lines_that_end_together_stay_on_the_chart() {
     assert!(ys[3] <= 540.0 - 36.0, "{ys:?}");
     assert!(ys.windows(2).all(|w| w[1] - w[0] >= 14.9), "{ys:?}");
 }
+
+#[test]
+fn wide_characters_get_room_for_their_names() {
+    let name = "東京本社の売上高合計";
+    let svg = Chart::new()
+        .size(640, 360)
+        .labels(["a", "b"])
+        .line(name, [1.0, 2.0])
+        .line("大阪支社の売上高合計", [3.0, 4.0])
+        .to_svg()
+        .unwrap();
+    let doc = parse(&svg);
+    let text = doc.descendants().find(|n| n.text() == Some(name)).unwrap();
+    let x: f64 = text.attribute("x").unwrap().parse().unwrap();
+    // Ten full-width characters at 12px.
+    assert!(x + 120.0 <= 640.0, "starts at {x}");
+}

@@ -321,12 +321,22 @@ fn trim_zeros(s: &str) -> String {
 /// Rough text width for layout (no font metrics in a pure-SVG renderer).
 pub(crate) fn text_width(s: &str, size: f64) -> f64 {
     s.chars()
-        .map(|c| {
-            if c.is_ascii_digit() || c == '.' {
-                0.56
-            } else {
-                0.58
-            }
+        .map(|c| match c {
+            '0'..='9' | '.' => 0.56,
+            // Accents written as separate marks, joiners and variant selectors.
+            '\u{300}'..='\u{36f}' | '\u{200b}'..='\u{200f}' | '\u{fe00}'..='\u{fe0f}' => 0.0,
+            // Chinese, Japanese, Korean, full-width forms and emoji fill a
+            // whole square, nearly twice as wide as a Latin letter.
+            '\u{1100}'..='\u{115f}'
+            | '\u{2e80}'..='\u{a4cf}'
+            | '\u{ac00}'..='\u{d7a3}'
+            | '\u{f900}'..='\u{faff}'
+            | '\u{fe30}'..='\u{fe4f}'
+            | '\u{ff00}'..='\u{ff60}'
+            | '\u{ffe0}'..='\u{ffe6}'
+            | '\u{1f300}'..='\u{1faff}'
+            | '\u{20000}'..='\u{3fffd}' => 1.0,
+            _ => 0.58,
         })
         .sum::<f64>()
         * size
