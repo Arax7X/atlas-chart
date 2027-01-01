@@ -655,3 +655,24 @@ fn wide_characters_get_room_for_their_names() {
     // Ten full-width characters at 12px.
     assert!(x + 120.0 <= 640.0, "starts at {x}");
 }
+
+#[test]
+fn a_negative_value_does_not_cover_the_name_of_its_bar() {
+    let svg = atlas_chart::BarList::new()
+        .item("North region", -200.0)
+        .item("South region", 150.0)
+        .to_svg()
+        .unwrap();
+    let doc = parse(&svg);
+    let x = |t: &str| -> f64 {
+        let node = doc
+            .descendants()
+            .find(|n| {
+                n.has_tag_name("text") && n.text() == Some(t) && n.attribute("text-anchor") == Some("end")
+            })
+            .unwrap();
+        node.attribute("x").unwrap().parse().unwrap()
+    };
+    // Both are right-aligned, and "-200" is about 27px wide at 12px.
+    assert!(x("-200") - 27.0 >= x("North region"));
+}

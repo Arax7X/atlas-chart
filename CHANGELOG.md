@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- In horizontal bar charts, negative values no longer print over the names.
 - Chinese, Japanese, Korean and emoji names get enough room instead of being cut off or overlapping.
 - Names at the ends of lines that finish together stay on the chart instead of running off the bottom.
 - Add --average for a moving average.

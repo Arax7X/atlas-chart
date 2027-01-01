@@ -164,7 +164,14 @@ impl BarList {
             .iter()
             .map(|i| text_width(&value(i.1), 12.0))
             .fold(0.0, f64::max);
-        let left = 24.0 + label_w + 14.0;
+        // A negative bar writes its value on the left of its end, which needs
+        // its own room beside the names.
+        let minus_w = items
+            .iter()
+            .filter(|i| i.1 < 0.0)
+            .map(|i| text_width(&value(i.1), 12.0) + 10.0)
+            .fold(0.0, f64::max);
+        let left = 24.0 + label_w + 14.0 + minus_w;
         let right = w - 24.0 - value_w - 10.0;
         let xs = Linear {
             d0: ticks.min,
@@ -250,7 +257,7 @@ impl BarList {
             let _ = write!(
                 out,
                 r#"<text x="{}" y="{}" font-size="13" fill="{}" text-anchor="end" dominant-baseline="middle">{}</text>"#,
-                px(left - 14.0),
+                px(left - minus_w - 14.0),
                 px(cy),
                 t.text,
                 esc(&shown)
