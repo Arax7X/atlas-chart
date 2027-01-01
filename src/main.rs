@@ -246,6 +246,29 @@ fn oldest_first(o: &Opts, table: &mut Table) -> bool {
     backwards
 }
 
+/// Refuses options that this kind of chart would otherwise drop without a word,
+/// leaving a chart that looks right but isn't what was asked for.
+fn check_options(o: &Opts) -> Result<(), String> {
+    let kind = o.kind.as_str();
+    let special = matches!(kind, "hbar" | "spark" | "sparkline");
+    if kind != "hbar" && (o.sort.is_some() || o.top.is_some()) {
+        return Err("--sort and --top work with hbar charts only".into());
+    }
+    if special && o.cumulative {
+        return Err("--cumulative works with line, area and bar charts".into());
+    }
+    if special && o.average.is_some() {
+        return Err("--average works with line and area charts".into());
+    }
+    if special && o.target.is_some() {
+        return Err("--target works with line, area, bar, scatter and candle charts".into());
+    }
+    if o.sum && matches!(kind, "spark" | "sparkline") {
+        return Err("--sum works with line, area, bar and hbar charts".into());
+    }
+    Ok(())
+}
+
 /// Renders the kinds that aren't built with `Chart`: hbar and spark.
 fn render_special(o: &Opts, table: &Table) -> Result<Option<String>, String> {
     let e = |e: atlas_chart::csv::CsvError| e.to_string();
@@ -484,6 +507,7 @@ fn run() -> Result<(), (u8, String)> {
     } else {
         std::fs::read_to_string(&o.file).map_err(|e| (1, format!("can't read {}: {e}", o.file)))?
     };
+    check_options(&o).map_err(|e| (2, e))?;
     let mut table = Table::parse(&text).map_err(|e| (2, e.to_string()))?;
     if oldest_first(&o, &mut table) {
         eprintln!("note: the rows were newest first, so they are drawn from oldest to newest");

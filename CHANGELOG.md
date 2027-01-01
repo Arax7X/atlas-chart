@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Options a chart cannot apply, such as `hbar --cumulative` or `bar --sort`, are refused instead of silently ignored.
 - In horizontal bar charts, negative values no longer print over the names.
 - Chinese, Japanese, Korean and emoji names get enough room instead of being cut off or overlapping.
 - Names at the ends of lines that finish together stay on the chart instead of running off the bottom.
