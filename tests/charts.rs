@@ -676,3 +676,11 @@ fn a_negative_value_does_not_cover_the_name_of_its_bar() {
     // Both are right-aligned, and "-200" is about 27px wide at 12px.
     assert!(x("-200") - 27.0 >= x("North region"));
 }
+
+#[test]
+fn a_column_with_spreadsheet_or_nan_gaps_is_still_plotted() {
+    let t = Table::parse("day,lookup,score\na,1,NaN\nb,#N/A,2\n").unwrap();
+    assert_eq!(t.numeric_columns(), [1, 2]);
+    assert!(t.numbers(1).unwrap()[1].is_nan());
+    assert!(t.numbers(2).unwrap()[0].is_nan());
+}

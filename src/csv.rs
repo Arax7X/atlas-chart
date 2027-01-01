@@ -236,7 +236,11 @@ impl Table {
 
 /// Ways exports write "no value here".
 fn is_missing(cell: &str) -> bool {
-    cell.is_empty() || cell == "-" || ["na", "n/a", "null"].iter().any(|w| cell.eq_ignore_ascii_case(w))
+    cell.is_empty()
+        || cell == "-"
+        || ["na", "n/a", "#n/a", "nan", "null"]
+            .iter()
+            .any(|w| cell.eq_ignore_ascii_case(w))
 }
 
 fn parse_cell(cell: &str, decimal_comma: bool) -> Option<f64> {
