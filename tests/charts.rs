@@ -615,3 +615,26 @@ fn thousands_may_be_grouped_with_spaces() {
         assert_eq!(parse_number(text), None, "{text}");
     }
 }
+
+#[test]
+fn names_of_lines_that_end_together_stay_on_the_chart() {
+    let mut chart = Chart::new().labels(["Mon", "Tue"]);
+    for name in ["timeouts", "refused", "resets", "other"] {
+        chart = chart.line(name, [5.0, 0.0]);
+    }
+    let svg = chart.to_svg().unwrap();
+    let doc = parse(&svg);
+    let mut ys: Vec<f64> = ["timeouts", "refused", "resets", "other"]
+        .iter()
+        .map(|name| {
+            let text = doc
+                .descendants()
+                .find(|n| n.has_tag_name("text") && n.text() == Some(name))
+                .unwrap();
+            text.attribute("y").unwrap().parse().unwrap()
+        })
+        .collect();
+    ys.sort_by(f64::total_cmp);
+    assert!(ys[3] <= 540.0 - 36.0, "{ys:?}");
+    assert!(ys.windows(2).all(|w| w[1] - w[0] >= 14.9), "{ys:?}");
+}

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Names at the ends of lines that finish together stay on the chart instead of running off the bottom.
 - Add --average for a moving average.
 - Add --cumulative for running totals.
 - `--sum` also works with line, area and bar charts.

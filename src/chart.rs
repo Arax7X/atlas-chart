@@ -973,11 +973,15 @@ impl<'a> Renderer<'a> {
             }
         }
         labels.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
-        // Push labels apart so they never overlap.
+        // Push labels apart so they never overlap: down first, then back up
+        // from the bottom so that none is pushed off the plot.
         for i in 1..labels.len() {
-            if labels[i].0 - labels[i - 1].0 < 15.0 {
-                labels[i].0 = labels[i - 1].0 + 15.0;
-            }
+            labels[i].0 = labels[i].0.max(labels[i - 1].0 + 15.0);
+        }
+        let mut lowest = plot.bottom;
+        for label in labels.iter_mut().rev() {
+            label.0 = label.0.min(lowest);
+            lowest = label.0 - 15.0;
         }
         let _ = write!(self.out, r#"<g font-size="12" fill="{}">"#, self.t.text);
         for (y, si) in labels {
