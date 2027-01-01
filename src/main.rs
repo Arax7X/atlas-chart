@@ -34,6 +34,7 @@ OPTIONS
   --sort desc|asc     hbar: sort the bars (default: file order)
   --top N             hbar: keep the first N bars after sorting
   --sum               line, area, bar, hbar: add up rows that share a label
+  --average N         line, area: show the moving average of the last N rows
   --cumulative        line, area, bar: show the running total
   --bg                spark: paint the theme background (default: transparent)
 
@@ -69,6 +70,7 @@ struct Opts {
     top: Option<usize>,
     bg: bool,
     sum: bool,
+    average: Option<usize>,
     cumulative: bool,
 }
 
@@ -105,6 +107,15 @@ fn parse_args() -> Result<Option<Opts>, String> {
             }
             "--bg" => o.bg = true,
             "--sum" => o.sum = true,
+            "--average" => {
+                let v = need(&mut it, "--average")?;
+                o.average = Some(
+                    v.parse()
+                        .ok()
+                        .filter(|n| *n > 1)
+                        .ok_or_else(|| format!("--average expects a number of 2 or more, got `{v}`"))?,
+                );
+            }
             "--cumulative" => o.cumulative = true,
             "--target" => {
                 let v = need(&mut it, "--target")?;
@@ -167,6 +178,28 @@ fn running_total(values: &[f64]) -> Vec<f64> {
                 total
             } else {
                 v
+            }
+        })
+        .collect()
+}
+
+/// The mean of each value and those before it, up to `window` of them. The first
+/// rows have no full window and stay empty, as do windows without a number.
+fn moving_average(values: &[f64], window: usize) -> Vec<f64> {
+    (0..values.len())
+        .map(|end| {
+            if end + 1 < window {
+                return f64::NAN;
+            }
+            let found: Vec<f64> = values[end + 1 - window..=end]
+                .iter()
+                .copied()
+                .filter(|v| v.is_finite())
+                .collect();
+            if found.is_empty() {
+                f64::NAN
+            } else {
+                found.iter().sum::<f64>() / found.len() as f64
             }
         })
         .collect()
@@ -311,6 +344,9 @@ fn build(o: &Opts, table: &Table) -> Result<Chart, String> {
     if o.cumulative && !matches!(o.kind.as_str(), "line" | "area" | "bar") {
         return Err("--cumulative works with line, area and bar charts".into());
     }
+    if o.average.is_some() && !matches!(o.kind.as_str(), "line" | "area") {
+        return Err("--average works with line and area charts".into());
+    }
     // With --sum, rows that share an x label become one point.
     let labels = table.text(x_col);
     let series = |c: usize| -> Result<(Vec<String>, Vec<f64>), String> {
@@ -324,6 +360,9 @@ fn build(o: &Opts, table: &Table) -> Result<Chart, String> {
         };
         if o.cumulative {
             values = running_total(&values);
+        }
+        if let Some(window) = o.average {
+            values = moving_average(&values, window);
         }
         Ok((names, values))
     };
