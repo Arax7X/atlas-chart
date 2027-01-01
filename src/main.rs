@@ -34,6 +34,7 @@ OPTIONS
   --sort desc|asc     hbar: sort the bars (default: file order)
   --top N             hbar: keep the first N bars after sorting
   --sum               line, area, bar, hbar: add up rows that share a label
+  --cumulative        line, area, bar: show the running total
   --bg                spark: paint the theme background (default: transparent)
 
 EXAMPLES
@@ -68,6 +69,7 @@ struct Opts {
     top: Option<usize>,
     bg: bool,
     sum: bool,
+    cumulative: bool,
 }
 
 fn parse_args() -> Result<Option<Opts>, String> {
@@ -103,6 +105,7 @@ fn parse_args() -> Result<Option<Opts>, String> {
             }
             "--bg" => o.bg = true,
             "--sum" => o.sum = true,
+            "--cumulative" => o.cumulative = true,
             "--target" => {
                 let v = need(&mut it, "--target")?;
                 if v == "avg" {
@@ -153,6 +156,22 @@ fn theme_of(o: &Opts) -> Result<Option<Theme>, String> {
 }
 
 /// One entry per label, in the order each first appears. Empty cells add nothing.
+/// Each value added to those before it. A blank stays a gap and adds nothing.
+fn running_total(values: &[f64]) -> Vec<f64> {
+    let mut total = 0.0;
+    values
+        .iter()
+        .map(|&v| {
+            if v.is_finite() {
+                total += v;
+                total
+            } else {
+                v
+            }
+        })
+        .collect()
+}
+
 fn sum_by_label(items: Vec<(String, f64)>) -> Vec<(String, f64)> {
     let mut out: Vec<(String, f64)> = Vec::new();
     for (label, value) in items {
@@ -289,17 +308,24 @@ fn build(o: &Opts, table: &Table) -> Result<Chart, String> {
     if o.sum && !matches!(o.kind.as_str(), "line" | "area" | "bar") {
         return Err("--sum works with line, area, bar and hbar charts".into());
     }
+    if o.cumulative && !matches!(o.kind.as_str(), "line" | "area" | "bar") {
+        return Err("--cumulative works with line, area and bar charts".into());
+    }
     // With --sum, rows that share an x label become one point.
     let labels = table.text(x_col);
     let series = |c: usize| -> Result<(Vec<String>, Vec<f64>), String> {
         let values = table.numbers(c).map_err(e)?;
-        Ok(if o.sum {
+        let (names, mut values) = if o.sum {
             sum_by_label(labels.iter().cloned().zip(values).collect())
                 .into_iter()
                 .unzip()
         } else {
             (labels.clone(), values)
-        })
+        };
+        if o.cumulative {
+            values = running_total(&values);
+        }
+        Ok((names, values))
     };
 
     let mut chart = Chart::new();

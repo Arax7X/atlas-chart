@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add --cumulative for running totals.
 - `--sum` also works with line, area and bar charts.
 - A column such as `1.250` next to decimal commas is read as thousands, not as 1.25.
 - European amounts such as `12,50 €` and `12,5%` are read, so their column is no longer left out.
