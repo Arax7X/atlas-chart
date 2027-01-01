@@ -342,6 +342,36 @@ pub(crate) fn text_width(s: &str, size: f64) -> f64 {
         * size
 }
 
+/// Cuts text to fit `max_w`, taking the middle out: web addresses and file names
+/// that share a long start still differ at their end.
+pub(crate) fn squeeze(s: &str, max_w: f64, size: f64) -> String {
+    if text_width(s, size) <= max_w {
+        return s.to_string();
+    }
+    let chars: Vec<char> = s.chars().collect();
+    let (mut head, mut tail) = (0, 0);
+    let mut used = text_width("…", size);
+    while head + tail < chars.len() {
+        let next = if head <= tail {
+            chars[head]
+        } else {
+            chars[chars.len() - 1 - tail]
+        };
+        used += text_width(&next.to_string(), size);
+        if used > max_w {
+            break;
+        }
+        if head <= tail {
+            head += 1;
+        } else {
+            tail += 1;
+        }
+    }
+    let start: String = chars[..head].iter().collect();
+    let end: String = chars[chars.len() - tail..].iter().collect();
+    format!("{start}…{end}")
+}
+
 struct Renderer<'a> {
     c: &'a Chart,
     t: &'a Theme,
@@ -682,17 +712,23 @@ impl<'a> Renderer<'a> {
     }
 
     fn x_labels(&mut self, plot: &Plot) {
+        // A very long label is shortened, so that at least three can be shown.
+        let room = (plot.right - plot.left) / self.n.clamp(1, 3) as f64 - 16.0;
         let widest = self
             .labels
             .iter()
-            .map(|l| text_width(l, 12.0))
+            .map(|l| text_width(l, 12.0).min(room))
             .fold(0.0, f64::max)
             + 16.0;
         let fit = ((plot.right - plot.left) / widest).floor().max(1.0) as usize;
         let step = self.n.div_ceil(fit).max(1);
         for i in (0..self.n).step_by(step) {
             let x = self.cx(plot, i);
-            let label = esc(&self.labels[i]);
+            let shown = squeeze(&self.labels[i], room, 12.0);
+            // The outer labels are moved in rather than run off the picture.
+            let half = text_width(&shown, 12.0) / 2.0;
+            let x = x.min(self.c.width as f64 - 4.0 - half).max(half + 4.0);
+            let label = esc(&shown);
             let _ = write!(
                 self.out,
                 r#"<text x="{}" y="{}" text-anchor="middle">{}</text>"#,

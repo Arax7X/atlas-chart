@@ -684,3 +684,30 @@ fn a_column_with_spreadsheet_or_nan_gaps_is_still_plotted() {
     assert!(t.numbers(1).unwrap()[1].is_nan());
     assert!(t.numbers(2).unwrap()[0].is_nan());
 }
+
+#[test]
+fn long_x_labels_are_shortened_and_stay_on_the_chart() {
+    let names: Vec<String> = (0..4)
+        .map(|i| format!("https://example.com/a/really/long/path/that/goes/on/and/on/page-{i}"))
+        .collect();
+    let svg = Chart::new()
+        .size(640, 360)
+        .labels(names)
+        .line("hits", [1.0, 2.0, 3.0, 4.0])
+        .to_svg()
+        .unwrap();
+    let doc = parse(&svg);
+    let shown: Vec<(&str, f64)> = doc
+        .descendants()
+        .filter(|n| n.has_tag_name("text"))
+        .filter_map(|n| Some((n.text()?, n.attribute("x")?.parse().ok()?)))
+        .filter(|(t, _)| t.starts_with("https"))
+        .collect();
+    assert!(shown.len() >= 2, "{shown:?}");
+    for (text, x) in &shown {
+        assert!(text.contains('…') && text.contains("page-"), "{text}");
+        // About 6px a character, centred on x.
+        let half = text.chars().count() as f64 * 3.0;
+        assert!(*x - half >= 0.0 && *x + half <= 640.0, "{text} at {x}");
+    }
+}
