@@ -285,7 +285,8 @@ pub fn parse_number(s: &str) -> Option<f64> {
     if let Some(inner) = trimmed.strip_prefix('(').and_then(|r| r.strip_suffix(')')) {
         return parse_number(inner).filter(|v| *v >= 0.0).map(|v| -v);
     }
-    let mut t = trimmed.replace('_', "");
+    // Web pages copy a minus sign, not a hyphen.
+    let mut t = trimmed.replace('_', "").replace('\u{2212}', "-");
     for prefix in ['$', '€', '£', '¥'] {
         if let Some(rest) = t.strip_prefix(prefix) {
             t = rest.to_string();
@@ -298,6 +299,11 @@ pub fn parse_number(s: &str) -> Option<f64> {
     // The sign may also follow the amount, as in `12,50 €`.
     if let Some(rest) = t.strip_suffix(['%', '$', '€', '£', '¥']) {
         t = rest.trim().to_string();
+    }
+    // Swiss exports group with an apostrophe: `1'234'567.50`.
+    let apostrophe = |c| matches!(c, '\'' | '\u{2019}');
+    if is_thousands(&t, apostrophe) {
+        t.retain(|c| !apostrophe(c));
     }
     if is_thousands(&t, |c| c == ',') {
         t = t.replace(',', "");

@@ -41,3 +41,12 @@ fn amounts_with_a_currency_code_are_read() {
     let t = atlas_chart::csv::Table::parse("m;v\nJan;EUR 12,50\nFeb;1.250,00 EUR\n").unwrap();
     assert_eq!(t.numbers(1).unwrap(), vec![12.5, 1250.0]);
 }
+
+#[test]
+fn swiss_grouping_and_typographic_minus_are_read() {
+    let n = atlas_chart::csv::parse_number;
+    assert_eq!(n("1'234'567.50"), Some(1234567.5));
+    assert_eq!(n("CHF 1\u{2019}200"), Some(1200.0));
+    assert_eq!(n("\u{2212}5"), Some(-5.0));
+    assert_eq!(n("5'11"), None);
+}

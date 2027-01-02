@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Swiss grouping such as `1'234.50` and the typographic minus sign `−5` are read.
 - Amounts with a currency code, such as `EUR 12,50` or `40 CHF`, are read.
 - Spreadsheet accounting amounts such as `$ (1,200)` and `$ -` are read.
 - Very long x axis labels are shortened in the middle instead of running off the chart.
