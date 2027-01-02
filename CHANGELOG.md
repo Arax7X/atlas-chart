@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Spreadsheet accounting amounts such as `$ (1,200)` and `$ -` are read.
 - Very long x axis labels are shortened in the middle instead of running off the chart.
 - Cutting the output short, as with `| head`, no longer ends in a panic.
 - `#N/A` and `NaN` count as missing values, so their column is no longer silently left out.

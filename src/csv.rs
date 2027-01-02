@@ -174,7 +174,7 @@ impl Table {
     /// `1,234` alone stays a thousands separator.
     fn uses_decimal_comma(&self, col: usize) -> bool {
         self.rows.iter().any(|r| {
-            let cell = r[col].trim();
+            let cell = accounting(&r[col]);
             cell.rsplit_once(',').is_some_and(|(before, after)| {
                 // `12,50 €`, `12,5%` and `(12,50)` still end in decimals.
                 let after = after.trim_end_matches(|c| ")%$€£¥ \u{a0}".contains(c));
@@ -197,7 +197,7 @@ impl Table {
     fn uses_dot_thousands(&self, col: usize) -> bool {
         let mut dotted = false;
         let all = self.rows.iter().all(|r| {
-            let cell = r[col].trim();
+            let cell = accounting(&r[col]);
             let bare = cell.trim_matches(|c| "()-%$€£¥ \u{a0}".contains(c));
             if is_missing(cell) || !bare.contains('.') {
                 return !bare.contains(',');
@@ -251,9 +251,20 @@ fn parse_cell(cell: &str, decimal_comma: bool) -> Option<f64> {
     }
 }
 
+/// Spreadsheet accounting formats put the currency sign in its own column
+/// edge: `$ (1,200)` is a loss and `$ -` is zero.
+fn accounting(cell: &str) -> &str {
+    let cell = cell.trim();
+    match cell.strip_prefix(['$', '€', '£', '¥']).map(str::trim) {
+        Some("-") => "0",
+        Some(rest) if rest.starts_with('(') => rest,
+        _ => cell,
+    }
+}
+
 /// Parses numbers like `1234.5`, `1,234.5`, `$99`, `-3%`, `1_000`.
 pub fn parse_number(s: &str) -> Option<f64> {
-    let trimmed = s.trim();
+    let trimmed = accounting(s);
     // Accountants write a negative amount in brackets: `(1,200)` is -1200.
     if let Some(inner) = trimmed.strip_prefix('(').and_then(|r| r.strip_suffix(')')) {
         return parse_number(inner).filter(|v| *v >= 0.0).map(|v| -v);
