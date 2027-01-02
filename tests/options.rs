@@ -31,3 +31,13 @@ fn accounting_amounts_are_read() {
     assert_eq!(n("  $ (45)"), Some(-45.0));
     assert_eq!(n("  $-   "), Some(0.0));
 }
+
+#[test]
+fn amounts_with_a_currency_code_are_read() {
+    let n = atlas_chart::csv::parse_number;
+    assert_eq!(n("USD 1,200"), Some(1200.0));
+    assert_eq!(n("40 CHF"), Some(40.0));
+    assert_eq!(n("EUR"), None);
+    let t = atlas_chart::csv::Table::parse("m;v\nJan;EUR 12,50\nFeb;1.250,00 EUR\n").unwrap();
+    assert_eq!(t.numbers(1).unwrap(), vec![12.5, 1250.0]);
+}

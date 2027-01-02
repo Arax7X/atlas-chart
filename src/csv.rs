@@ -251,10 +251,26 @@ fn parse_cell(cell: &str, decimal_comma: bool) -> Option<f64> {
     }
 }
 
+/// Bank exports write the currency as a code: `EUR 12.50` or `12.50 CHF`.
+fn without_code(cell: &str) -> &str {
+    const CODES: [&str; 12] = [
+        "EUR", "USD", "GBP", "CHF", "JPY", "SEK", "NOK", "DKK", "PLN", "CZK", "CAD", "AUD",
+    ];
+    let space = |c: char| c == ' ' || c == '\u{a0}';
+    CODES
+        .iter()
+        .find_map(|code| {
+            cell.strip_prefix(code)
+                .and_then(|r| r.strip_prefix(space))
+                .or_else(|| cell.strip_suffix(code)?.strip_suffix(space))
+        })
+        .map_or(cell, str::trim)
+}
+
 /// Spreadsheet accounting formats put the currency sign in its own column
 /// edge: `$ (1,200)` is a loss and `$ -` is zero.
 fn accounting(cell: &str) -> &str {
-    let cell = cell.trim();
+    let cell = without_code(cell.trim());
     match cell.strip_prefix(['$', '€', '£', '¥']).map(str::trim) {
         Some("-") => "0",
         Some(rest) if rest.starts_with('(') => rest,
